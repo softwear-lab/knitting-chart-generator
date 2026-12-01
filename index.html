@@ -5,19 +5,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Knitting Chart Generator</title>
+
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
 
-  <!-- Early Theme Initialization -->
+  <!-- Early Theme & Embed Detection (prevents flash) -->
   <script>
     (function () {
       let theme = 'dark';
       try {
-        theme = localStorage.getItem('theme') || sessionStorage.getItem('theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        theme = localStorage.getItem('theme') || sessionStorage.getItem('theme') ||
+          (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
       } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1' || window.self !== window.top) {
+          document.documentElement.setAttribute('data-embed', 'true');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-embed', 'true');
+      }
     })();
   </script>
 
@@ -30,9 +40,7 @@
       const originalGetContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, attributes) {
         if (type === '2d') {
-          if (!attributes) {
-            attributes = {};
-          }
+          if (!attributes) attributes = {};
           attributes.willReadFrequently = true;
         }
         return originalGetContext.call(this, type, attributes);
@@ -46,22 +54,23 @@
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 
-  <!-- App Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=1.0.12">
- 
+  <!-- Shared Neo-CLI Tokens & App Stylesheet -->
+  <link rel="stylesheet" href="tokens.css?v=2">
+  <link rel="stylesheet" href="style.css?v=2.0.0">
+
   <!-- jsPDF Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
- 
+
   <!-- heic-to Library for HEIC image support -->
   <script src="https://cdn.jsdelivr.net/npm/heic-to@1.5.2/dist/iife/heic-to.js"></script>
- 
+
   <!-- App Logic -->
-  <script src="constants.js?v=1.0.12" defer></script>
+  <script src="constants.js?v=2.0.0" defer></script>
   <script src="color-utils.js" defer></script>
   <script src="filters.js" defer></script>
-  <script src="exporters.js?v=1.0.12" defer></script>
-  <script src="sketch.js?v=1.0.12" defer></script>
-  <script src="app.js?v=1.0.12"></script>
+  <script src="exporters.js?v=2.0.0" defer></script>
+  <script src="sketch.js?v=2.0.0" defer></script>
+  <script src="app.js?v=2.0.0"></script>
 </head>
 
 <body>
@@ -69,34 +78,47 @@
 
     <!-- Mobile Navigation Top Bar -->
     <div class="mobile-top-bar">
-      <button id="btn-toggle-drawer" class="btn-hamburger">☰ Settings</button>
+      <button id="btn-toggle-drawer" class="btn-hamburger" type="button">
+        <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span id="btn-toggle-drawer-label">Settings</span>
+      </button>
       <span class="mobile-app-title" id="mobile-app-title">knitting-chart-generator</span>
-      <div class="mobile-top-actions" style="display: flex; align-items: center; gap: 8px;">
-        <div class="lang-selector-container">
-          <select id="lang-select-mobile" class="lang-select">
-            <option value="en" selected>EN</option>
-            <option value="pl">PL</option>
-          </select>
-        </div>
-        <button type="button" class="theme-toggle-btn" id="theme-toggle-btn-mobile" onclick="toggleTheme()" aria-label="Switch to Light Theme" title="Switch to Light Theme" data-umami-event="toggle-theme">☀️</button>
+      <div class="mobile-top-actions">
+        <select id="lang-select-mobile" class="lang-select" aria-label="Language">
+          <option value="en" selected>EN</option>
+          <option value="pl">PL</option>
+        </select>
+        <button type="button" class="icon-btn" id="btn-help-mobile" aria-label="Help" title="Help">
+          <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+        <button type="button" class="icon-btn theme-toggle-btn" id="theme-toggle-btn-mobile" onclick="toggleTheme()" aria-label="Switch to Light Theme" title="Switch to Light Theme" data-umami-event="toggle-theme">
+          <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Header -->
+    <!-- Standalone Header (auto-hidden when embedded in hub) -->
     <header class="app-header">
       <div class="logo-container">
-        <span class="logo-icon">🧶</span>
+        <span class="logo-mark" aria-hidden="true">
+          <svg class="sl-icon sl-icon-lg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </span>
         <h1 id="app-title">knitting-chart-generator</h1>
         <span class="badge">v1.0</span>
         <div class="header-right-controls">
           <div class="lang-selector-container">
-            <span class="lang-globe-icon">🌐</span>
-            <select id="lang-select-desktop" class="lang-select">
+            <svg class="sl-icon sl-icon-sm lang-globe-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <select id="lang-select-desktop" class="lang-select" aria-label="Language">
               <option value="en" selected>English</option>
               <option value="pl">Polski</option>
             </select>
           </div>
-          <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch to Light Theme" title="Switch to Light Theme" data-umami-event="toggle-theme">☀️</button>
+          <button type="button" class="icon-btn" id="btn-help-header" aria-label="Help" title="Help">
+            <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+          <button type="button" class="icon-btn theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch to Light Theme" title="Switch to Light Theme" data-umami-event="toggle-theme">
+            <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
         </div>
       </div>
       <p class="subtitle" id="app-subtitle">Convert any photo into a stitch-by-stitch knitting pattern with dynamic yarn calculators</p>
@@ -111,170 +133,215 @@
         <!-- Mobile Sidebar Close Header -->
         <div class="sidebar-mobile-header">
           <h3 id="sidebar-mobile-title">Settings</h3>
-          <button type="button" class="btn-close-drawer" id="btn-close-drawer">✕</button>
+          <button type="button" class="icon-btn btn-close-drawer" id="btn-close-drawer" aria-label="Close Settings">
+            <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
 
-        <!-- Step 1: Import Photo -->
-        <div class="step-card" id="step-card-upload">
-          <div class="step-header">
-            <span class="step-badge">1</span>
-            <h3 id="step-upload-title">Import Photo</h3>
-            <span class="step-chevron">▼</span>
-          </div>
-          <div class="step-body">
-            <input type="file" id="image-upload" accept="image/*,.heic,.HEIC" style="display: none;">
-            
-            <div class="upload-dropzone" id="dropzone">
-              <span class="dropzone-icon">📥</span>
-              <div class="dropzone-text">
-                <span class="primary-text" id="dropzone-primary-text">Upload Photo</span>
-                <span class="secondary-text" id="dropzone-secondary-text">Drag & Drop or click to browse</span>
-                <span class="file-limits">JPG, PNG, WEBP, HEIC</span>
-              </div>
-            </div>
+        <!-- Scrollable Step Cards -->
+        <div class="sidebar-scroll">
 
-            <div class="upload-status" id="upload-status-box" style="display: none;">
-              <div class="status-details">
-                <div class="status-thumbnail-wrapper">
-                  <img id="thumbnail-img" src="" alt="preview">
-                </div>
-                <div class="status-meta">
-                  <span class="status-filename" id="status-filename"></span>
-                  <span class="status-filesize" id="status-filesize"></span>
+          <!-- Step 1: Import Photo -->
+          <div class="step-card" id="step-card-upload">
+            <div class="step-header">
+              <span class="step-badge">1</span>
+              <h3 id="step-upload-title">Import Photo</h3>
+              <svg class="sl-icon sl-icon-sm step-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="step-body">
+              <input type="file" id="image-upload" accept="image/*,.heic,.HEIC" style="display: none;">
+
+              <div class="upload-dropzone" id="dropzone">
+                <span class="dropzone-icon" aria-hidden="true">
+                  <svg class="sl-icon sl-icon-xl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </span>
+                <div class="dropzone-text">
+                  <span class="primary-text" id="dropzone-primary-text">Upload Photo</span>
+                  <span class="secondary-text" id="dropzone-secondary-text">Drag &amp; Drop or click to browse</span>
+                  <span class="file-limits">JPG, PNG, WEBP, HEIC</span>
                 </div>
               </div>
-              <div class="status-actions">
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-change-file" title="Change photo">Change</button>
-                <button type="button" class="btn-remove-file" id="btn-remove-file" title="Remove photo" aria-label="Remove photo">✕</button>
+
+              <div class="upload-status" id="upload-status-box" style="display: none;">
+                <div class="status-details">
+                  <div class="status-thumbnail-wrapper">
+                    <img id="thumbnail-img" src="" alt="preview">
+                  </div>
+                  <div class="status-meta">
+                    <span class="status-filename" id="status-filename"></span>
+                    <span class="status-filesize" id="status-filesize"></span>
+                  </div>
+                </div>
+                <div class="status-actions">
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-change-file" title="Change photo">Change</button>
+                  <button type="button" class="icon-btn btn-remove-file" id="btn-remove-file" title="Remove photo" aria-label="Remove photo">
+                    <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Step 2: Stitch Settings -->
-        <div class="step-card disabled collapsed" id="step-card-dimensions">
-          <div class="step-header">
-            <span class="step-badge">2</span>
-            <h3 id="step-stitch-title">Image Prep & Grid</h3>
-            <span class="step-chevron">▼</span>
+          <!-- Step 2: Image Prep & Grid -->
+          <div class="step-card disabled collapsed" id="step-card-dimensions">
+            <div class="step-header">
+              <span class="step-badge">2</span>
+              <h3 id="step-stitch-title">Image Prep &amp; Grid</h3>
+              <svg class="sl-icon sl-icon-sm step-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="step-body">
+              <div class="control-group">
+                <div class="label-row">
+                  <label for="chart-width-val" id="chart-width-label">Width (stitches)</label>
+                  <input type="number" id="chart-width-val" value="200" min="10" max="300">
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="chart-width-slider" min="10" max="300" value="200">
+                </div>
+                <p class="control-help" id="chart-width-help">Fewer stitches create a more grid-like, abstract design. Height will scale proportionally.</p>
+              </div>
+
+              <!-- Stitch Aspect Ratio (affects grid proportions) -->
+              <div class="control-group">
+                <label for="stitch-aspect-select" id="stitch-aspect-label">Stitch Aspect Ratio</label>
+                <div class="select-wrapper">
+                  <select id="stitch-aspect-select">
+                    <option value="1.0" selected>Square (1:1)</option>
+                    <option value="1.333">Standard Knit (4:3)</option>
+                    <option value="1.25">Sock Knit (5:4)</option>
+                    <option value="1.2">Fine Knit (6:5)</option>
+                  </select>
+                </div>
+                <p class="control-help" id="stitch-aspect-help">Real knit stitches are wider than tall. Adjusts display, PDF, and XLS to match physical proportions.</p>
+              </div>
+
+              <!-- Brightness Slider -->
+              <div class="control-group">
+                <div class="label-row">
+                  <label for="chart-brightness-val" id="chart-brightness-label">Brightness</label>
+                  <input type="number" id="chart-brightness-val" value="0" min="-100" max="100">
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="chart-brightness-slider" min="-100" max="100" value="0">
+                </div>
+              </div>
+
+              <!-- Contrast Slider -->
+              <div class="control-group">
+                <div class="label-row">
+                  <label for="chart-contrast-val" id="chart-contrast-label">Contrast</label>
+                  <input type="number" id="chart-contrast-val" value="0" min="-100" max="100">
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="chart-contrast-slider" min="-100" max="100" value="0">
+                </div>
+              </div>
+
+              <!-- Collapsible Advanced Image Prep Subgroup -->
+              <details class="advanced-prep-details" id="advanced-prep-details">
+                <summary class="advanced-prep-summary">
+                  <span id="advanced-prep-title">Advanced Prep</span>
+                  <span class="advanced-prep-badge hidden" id="advanced-prep-badge">0</span>
+                  <svg class="sl-icon sl-icon-sm summary-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="advanced-prep-body">
+                  <!-- Auto Enhance Contrast (Histogram EQ) -->
+                  <div class="control-group">
+                    <label class="grid-checkbox-switch">
+                      <input type="checkbox" id="hist-eq-checkbox">
+                      <span class="switch-slider"></span>
+                      <span class="switch-label" id="hist-eq-label">Auto Enhance Contrast</span>
+                    </label>
+                    <p class="control-help" id="hist-eq-help">Applies histogram equalization to improve tonal range of washed-out images before processing.</p>
+                  </div>
+
+                  <!-- Anti-Confetti Smoothing Slider -->
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label for="chart-smoothing-val" id="chart-smoothing-label">Anti-Confetti (Smoothing)</label>
+                      <input type="number" id="chart-smoothing-val" value="0" min="0" max="3">
+                    </div>
+                    <div class="slider-wrapper">
+                      <input type="range" id="chart-smoothing-slider" min="0" max="3" value="0" step="1">
+                    </div>
+                    <p class="control-help" id="chart-smoothing-help">Removes stray single stitches. 0 is off, 1-3 increases edge-preserving smoothing.</p>
+                  </div>
+
+                  <!-- Bilateral Filter -->
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label for="bilateral-val" id="bilateral-label">Edge-Preserving Smooth</label>
+                      <input type="number" id="bilateral-val" value="0" min="0" max="5" readonly class="readonly-num">
+                    </div>
+                    <div class="slider-wrapper">
+                      <input type="range" id="bilateral-slider" min="0" max="5" value="0" step="1">
+                    </div>
+                    <p class="control-help" id="bilateral-help">Smooths noise while keeping sharp color boundaries intact (0 = off, 1-5 = intensity).</p>
+                  </div>
+
+                  <!-- Block Painting (Kuwahara Filter) -->
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label for="kuwahara-val" id="kuwahara-label">Block Painting (Kuwahara)</label>
+                      <input type="number" id="kuwahara-val" value="0" min="0" max="5" readonly class="readonly-num">
+                    </div>
+                    <div class="slider-wrapper">
+                      <input type="range" id="kuwahara-slider" min="0" max="5" value="0" step="1">
+                    </div>
+                    <p class="control-help" id="kuwahara-help">Simplifies shapes into flat painterly blocks while keeping edges sharp (0 = off, 1-5 = intensity).</p>
+                  </div>
+
+                  <!-- Morphological Cleanup -->
+                  <div class="control-group" id="morph-cleanup-container">
+                    <label for="morph-cleanup-select" id="morph-cleanup-label">Morphological Cleanup</label>
+                    <div class="select-wrapper">
+                      <select id="morph-cleanup-select">
+                        <option value="none" selected>None</option>
+                        <option value="erode">Erode (Shrink Regions)</option>
+                        <option value="dilate">Dilate (Grow Regions)</option>
+                        <option value="open">Open (Remove Small Spots)</option>
+                        <option value="close">Close (Fill Small Gaps)</option>
+                      </select>
+                    </div>
+                    <p class="control-help" id="morph-cleanup-help">Refines shape boundaries using mathematical morphology. Open removes noise; Close fills holes.</p>
+                  </div>
+                </div>
+              </details>
+            </div>
           </div>
-          <div class="step-body">
-            <div class="control-group">
-              <div class="label-row">
-                <label for="chart-width-val" id="chart-width-label">Width (stitches)</label>
-                <input type="number" id="chart-width-val" value="200" min="10" max="300">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="chart-width-slider" min="10" max="300" value="200">
-              </div>
-              <p class="control-help" id="chart-width-help">Fewer stitches create a more grid-like, abstract design. Height will scale proportionally.</p>
+
+          <!-- Step 3: Filter & Color Modes -->
+          <div class="step-card disabled collapsed" id="step-card-colors">
+            <div class="step-header">
+              <span class="step-badge">3</span>
+              <h3 id="step-colors-title">Filter &amp; Color Modes</h3>
+              <svg class="sl-icon sl-icon-sm step-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
+            <div class="step-body">
 
-            <!-- Brightness Slider -->
-            <div class="control-group">
-              <div class="label-row">
-                <label for="chart-brightness-val" id="chart-brightness-label">Brightness</label>
-                <input type="number" id="chart-brightness-val" value="0" min="-100" max="100">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="chart-brightness-slider" min="-100" max="100" value="0">
-              </div>
-            </div>
+              <!-- Searchable & Categorized Algorithm Browser -->
+              <div class="control-group">
+                <label for="algo-search-input" id="color-mode-label">Color Algorithm</label>
 
-            <!-- Contrast Slider -->
-            <div class="control-group">
-              <div class="label-row">
-                <label for="chart-contrast-val" id="chart-contrast-label">Contrast</label>
-                <input type="number" id="chart-contrast-val" value="0" min="-100" max="100">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="chart-contrast-slider" min="-100" max="100" value="0">
-              </div>
-            </div>
+                <div class="algo-browser" id="algo-browser">
+                  <div class="algo-search-box">
+                    <svg class="sl-icon sl-icon-sm algo-search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="algo-search-input" class="algo-search-input" placeholder="Search 46 algorithms..." autocomplete="off">
+                  </div>
 
-            <!-- Auto Enhance Contrast (Histogram EQ) -->
-            <div class="control-group">
-              <div style="display: flex; align-items: center;">
-                <label class="grid-checkbox-switch">
-                  <input type="checkbox" id="hist-eq-checkbox">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="hist-eq-label">Auto Enhance Contrast</span>
-                </label>
-              </div>
-              <p class="control-help" id="hist-eq-help">Applies histogram equalization to improve tonal range of washed-out images before processing.</p>
-            </div>
+                  <div class="algo-category-tabs" id="algo-category-tabs" role="tablist">
+                    <button type="button" class="algo-cat-btn active" data-cat="all" id="algo-cat-all">All</button>
+                    <button type="button" class="algo-cat-btn" data-cat="Standard & Multi-Color Modes" id="algo-cat-standard">Color</button>
+                    <button type="button" class="algo-cat-btn" data-cat="Dithering & Texturing" id="algo-cat-dither">Dither</button>
+                    <button type="button" class="algo-cat-btn" data-cat="Artistic & Halftones" id="algo-cat-artistic">Halftone</button>
+                    <button type="button" class="algo-cat-btn" data-cat="Geometric & Algorithmic Patterns" id="algo-cat-patterns">Patterns</button>
+                  </div>
 
-            <!-- Anti-Confetti Smoothing Slider -->
-            <div class="control-group">
-              <div class="label-row">
-                <label for="chart-smoothing-val" id="chart-smoothing-label">Anti-Confetti (Smoothing)</label>
-                <input type="number" id="chart-smoothing-val" value="0" min="0" max="3">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="chart-smoothing-slider" min="0" max="3" value="0" step="1">
-              </div>
-              <p class="control-help" id="chart-smoothing-help">Removes stray single stitches. 0 is off, 1-3 increases edge-preserving smoothing.</p>
-            </div>
+                  <div class="algo-list" id="algo-list" role="listbox" aria-label="Color algorithms"></div>
+                </div>
 
-            <!-- Bilateral Filter -->
-            <div class="control-group">
-              <div class="label-row">
-                <label for="bilateral-val" id="bilateral-label">Edge-Preserving Smooth</label>
-                <input type="number" id="bilateral-val" value="0" min="0" max="5" readonly
-                  style="width: 40px; border: none; background: none; font-weight: bold; text-align: right; color: var(--color-text);">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="bilateral-slider" min="0" max="5" value="0" step="1">
-              </div>
-              <p class="control-help" id="bilateral-help">Smooths noise while keeping sharp color boundaries intact (0 = off, 1-5 = intensity).</p>
-            </div>
-
-            <!-- Block Painting (Kuwahara Filter) -->
-            <div class="control-group">
-              <div class="label-row">
-                <label for="kuwahara-val" id="kuwahara-label">Block Painting (Kuwahara)</label>
-                <input type="number" id="kuwahara-val" value="0" min="0" max="5" readonly
-                  style="width: 40px; border: none; background: none; font-weight: bold; text-align: right; color: var(--color-text);">
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="kuwahara-slider" min="0" max="5" value="0" step="1">
-              </div>
-              <p class="control-help" id="kuwahara-help">Simplifies shapes into flat painterly blocks while keeping edges sharp (0 = off, 1-5 = intensity).</p>
-            </div>
-
-            <!-- Morphological Cleanup -->
-            <div class="control-group" id="morph-cleanup-container">
-              <label for="morph-cleanup-select" id="morph-cleanup-label">Morphological Cleanup</label>
-              <div class="select-wrapper">
-                <select id="morph-cleanup-select">
-                  <option value="none" selected>None</option>
-                  <option value="erode">Erode (Shrink Regions)</option>
-                  <option value="dilate">Dilate (Grow Regions)</option>
-                  <option value="open">Open (Remove Small Spots)</option>
-                  <option value="close">Close (Fill Small Gaps)</option>
-                </select>
-              </div>
-              <p class="control-help" id="morph-cleanup-help">Refines shape boundaries using mathematical morphology. Open removes noise; Close fills holes.</p>
-            </div>
-
-
-
-
-          </div>
-        </div>
-
-        <!-- Step 3: Colors -->
-        <div class="step-card disabled collapsed" id="step-card-colors">
-          <div class="step-header">
-            <span class="step-badge">3</span>
-            <h3 id="step-colors-title">Filter & Color Modes</h3>
-            <span class="step-chevron">▼</span>
-          </div>
-          <div class="step-body">
-            <div class="control-group">
-              <label for="color-mode-select" id="color-mode-label">Color Algorithm</label>
-              <div class="select-wrapper">
-                <select id="color-mode-select">
+                <!-- Hidden canonical select synced with sketch.js & URL params -->
+                <select id="color-mode-select" class="sr-only-select" tabindex="-1" aria-hidden="true">
                   <optgroup label="Standard & Multi-Color Modes">
                     <option value="Original Colors">Original Colors</option>
                     <option value="Custom Palette Mapping">Custom Palette Mapping</option>
@@ -284,7 +351,6 @@
                     <option value="Vector Quantization">Vector Quantization</option>
                     <option value="Bilateral Filter">Bilateral Filter</option>
                   </optgroup>
-                  
                   <optgroup label="Dithering & Texturing">
                     <option value="Bayer Ordered Dithering" selected>Bayer Ordered Dithering</option>
                     <option value="Floyd-Steinberg Dithering">Floyd-Steinberg Dithering</option>
@@ -293,10 +359,9 @@
                     <option value="Burkes Dithering">Burkes Dithering</option>
                     <option value="Sierra Dithering">Sierra Dithering</option>
                     <option value="Jarvis-Judice-Ninke Dithering">Jarvis-Judice-Ninke Dithering</option>
-                    <option value="Black & White (Threshold)">Black & White (Threshold)</option>
+                    <option value="Black & White (Threshold)">Black &amp; White (Threshold)</option>
                     <option value="Blue Noise Dithering (2 Colors)">Blue Noise Dithering (2 Colors)</option>
                   </optgroup>
-                  
                   <optgroup label="Artistic & Halftones">
                     <option value="Halftone Dot Pattern">Halftone Dot Pattern</option>
                     <option value="Comic Halftone (2 Colors)">Comic Halftone (2 Colors)</option>
@@ -307,7 +372,6 @@
                     <option value="Offset Stencil Pop Art (3 Colors)">Offset Stencil Pop Art (3 Colors)</option>
                     <option value="Glitch Art Effect">Glitch Art Effect</option>
                   </optgroup>
-                  
                   <optgroup label="Geometric & Algorithmic Patterns">
                     <option value="Shadow Illusion (2 Colors)">Shadow Illusion (2 Colors)</option>
                     <option value="Bargello Wave (4 Colors)">Bargello Wave (4 Colors)</option>
@@ -338,282 +402,260 @@
                   </optgroup>
                 </select>
               </div>
-            </div>
 
-            <!-- Filter Mode Specific Settings Wrapper -->
-            <div class="mode-settings-wrapper" id="mode-settings-wrapper" style="display: none;">
+              <!-- Filter Mode Specific Settings Wrapper -->
+              <div class="mode-settings-wrapper" id="mode-settings-wrapper" style="display: none;">
 
-              <!-- Bayer Matrix Size Option (Conditional) -->
-              <div class="control-group" id="bayer-matrix-container" style="display: none;">
-                <label for="bayer-matrix-select" id="bayer-matrix-label">Bayer Texture Scale</label>
-                <div class="select-wrapper">
-                  <select id="bayer-matrix-select">
-                    <option value="2">2x2 (Coarse / Large Pattern)</option>
-                    <option value="4" selected>4x4 (Medium / Standard Pattern)</option>
-                    <option value="8">8x8 (Fine / Small Pattern)</option>
-                    <option value="12">12x12 (Ultra Fine / Very Small Pattern)</option>
-                  </select>
-                </div>
-                <p class="control-help" id="bayer-matrix-help">Controls the grid size of the dithering texture pattern relative to the stitches.</p>
-              </div>
-
-              <!-- Posterize Option (Conditional) -->
-              <div class="control-group" id="levels-container" style="display: none;">
-                <label for="color-levels-input" id="color-levels-label">Color Count (Levels)</label>
-                <input type="number" id="color-levels-input" min="2" max="32" value="4">
-                <p class="control-help" id="color-levels-help">Reduces the image to a specific number of color tones.</p>
-              </div>
-
-              <!-- Custom Palette Pickers (Conditional) -->
-              <div class="control-group" id="custom-palette-container" style="display: none;">
-                <div class="label-row" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <label id="yarn-palette-label">Yarn Color Palette</label>
-                    <button type="button" id="btn-rotate-colors" class="btn-rotate-colors">
-                      ⟳ Rotate
-                    </button>
-                  </div>
-                  <div class="palette-size-wrapper" id="palette-size-container">
-                    <label for="palette-size-input" id="yarn-palette-size-label">Colors:</label>
-                    <input type="number" id="palette-size-input" min="2" max="8" value="4">
-                  </div>
-                </div>
-                <div class="palette-grid">
-                  <!-- Color 1 -->
-                  <div class="color-picker-box" id="picker-box-1">
-                    <span class="picker-label" id="yarn-color-1-label">Color 1</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-1" value="#ffffff">
-                      <span class="color-hex-label" id="yarn-color-1-hex">#FFFFFF</span>
-                    </div>
-                  </div>
-                  <!-- Color 2 -->
-                  <div class="color-picker-box" id="picker-box-2">
-                    <span class="picker-label" id="yarn-color-2-label">Color 2</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-2" value="#000000">
-                      <span class="color-hex-label" id="yarn-color-2-hex">#000000</span>
-                    </div>
-                  </div>
-                  <!-- Color 3 -->
-                  <div class="color-picker-box" id="picker-box-3">
-                    <span class="picker-label" id="yarn-color-3-label">Color 3</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-3" value="#dca1a1">
-                      <span class="color-hex-label" id="yarn-color-3-hex">#DCA1A1</span>
-                    </div>
-                  </div>
-                  <!-- Color 4 -->
-                  <div class="color-picker-box" id="picker-box-4">
-                    <span class="picker-label" id="yarn-color-4-label">Color 4</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-4" value="#a2a1dc">
-                      <span class="color-hex-label" id="yarn-color-4-hex">#A2A1DC</span>
-                    </div>
-                  </div>
-                  <!-- Color 5 -->
-                  <div class="color-picker-box" id="picker-box-5">
-                    <span class="picker-label" id="yarn-color-5-label">Color 5</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-5" value="#f3dfb6">
-                      <span class="color-hex-label" id="yarn-color-5-hex">#F3DFB6</span>
-                    </div>
-                  </div>
-                  <!-- Color 6 -->
-                  <div class="color-picker-box" id="picker-box-6">
-                    <span class="picker-label" id="yarn-color-6-label">Color 6</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-6" value="#bcf2f5">
-                      <span class="color-hex-label" id="yarn-color-6-hex">#BCF2F5</span>
-                    </div>
-                  </div>
-                  <!-- Color 7 -->
-                  <div class="color-picker-box" id="picker-box-7">
-                    <span class="picker-label" id="yarn-color-7-label">Color 7</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-7" value="#e3bcf5">
-                      <span class="color-hex-label" id="yarn-color-7-hex">#E3BCF5</span>
-                    </div>
-                  </div>
-                  <!-- Color 8 -->
-                  <div class="color-picker-box" id="picker-box-8">
-                    <span class="picker-label" id="yarn-color-8-label">Color 8</span>
-                    <div class="picker-inner">
-                      <input type="color" id="yarn-color-8" value="#d4d4d4">
-                      <span class="color-hex-label" id="yarn-color-8-hex">#D4D4D4</span>
-                    </div>
-                  </div>
-                </div>
-                <!-- Color Distance Metric Selector -->
-                <div class="control-group" id="color-distance-metric-container" style="display: none; margin-top: 12px; margin-bottom: 0;">
-                  <label for="color-distance-select" id="color-distance-label">Color Matching Metric</label>
+                <!-- Bayer Matrix Size Option (Conditional) -->
+                <div class="control-group" id="bayer-matrix-container" style="display: none;">
+                  <label for="bayer-matrix-select" id="bayer-matrix-label">Bayer Texture Scale</label>
                   <div class="select-wrapper">
-                    <select id="color-distance-select">
-                      <option value="CIEDE2000" selected>CIEDE2000 (Perceptual LAB)</option>
-                      <option value="RGB">Euclidean RGB (Fast)</option>
+                    <select id="bayer-matrix-select">
+                      <option value="2">2x2 (Coarse / Large Pattern)</option>
+                      <option value="4" selected>4x4 (Medium / Standard Pattern)</option>
+                      <option value="8">8x8 (Fine / Small Pattern)</option>
+                      <option value="12">12x12 (Ultra Fine / Very Small Pattern)</option>
                     </select>
                   </div>
+                  <p class="control-help" id="bayer-matrix-help">Controls the grid size of the dithering texture pattern relative to the stitches.</p>
+                </div>
+
+                <!-- Posterize / K-Means / Octree Levels (Conditional) -->
+                <div class="control-group" id="levels-container" style="display: none;">
+                  <label for="color-levels-input" id="color-levels-label">Color Count (Levels)</label>
+                  <input type="number" id="color-levels-input" min="2" max="32" value="4">
+                  <p class="control-help" id="color-levels-help">Reduces the image to a specific number of color tones.</p>
+                </div>
+
+                <!-- Custom Palette Pickers (Conditional) -->
+                <div class="control-group" id="custom-palette-container" style="display: none;">
+                  <div class="palette-header-row">
+                    <div class="palette-title-group">
+                      <label id="yarn-palette-label">Yarn Color Palette</label>
+                      <button type="button" id="btn-rotate-colors" class="btn-rotate-colors">Rotate</button>
+                    </div>
+                    <div class="palette-size-wrapper" id="palette-size-container">
+                      <label for="palette-size-input" id="yarn-palette-size-label">Colors:</label>
+                      <input type="number" id="palette-size-input" min="2" max="8" value="4">
+                    </div>
+                  </div>
+                  <div class="palette-grid">
+                    <div class="color-picker-box" id="picker-box-1">
+                      <span class="picker-label" id="yarn-color-1-label">Color 1</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-1" value="#ffffff">
+                        <span class="color-hex-label" id="yarn-color-1-hex">#FFFFFF</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-2">
+                      <span class="picker-label" id="yarn-color-2-label">Color 2</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-2" value="#000000">
+                        <span class="color-hex-label" id="yarn-color-2-hex">#000000</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-3">
+                      <span class="picker-label" id="yarn-color-3-label">Color 3</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-3" value="#dca1a1">
+                        <span class="color-hex-label" id="yarn-color-3-hex">#DCA1A1</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-4">
+                      <span class="picker-label" id="yarn-color-4-label">Color 4</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-4" value="#a2a1dc">
+                        <span class="color-hex-label" id="yarn-color-4-hex">#A2A1DC</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-5">
+                      <span class="picker-label" id="yarn-color-5-label">Color 5</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-5" value="#f3dfb6">
+                        <span class="color-hex-label" id="yarn-color-5-hex">#F3DFB6</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-6">
+                      <span class="picker-label" id="yarn-color-6-label">Color 6</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-6" value="#bcf2f5">
+                        <span class="color-hex-label" id="yarn-color-6-hex">#BCF2F5</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-7">
+                      <span class="picker-label" id="yarn-color-7-label">Color 7</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-7" value="#e3bcf5">
+                        <span class="color-hex-label" id="yarn-color-7-hex">#E3BCF5</span>
+                      </div>
+                    </div>
+                    <div class="color-picker-box" id="picker-box-8">
+                      <span class="picker-label" id="yarn-color-8-label">Color 8</span>
+                      <div class="picker-inner">
+                        <input type="color" id="yarn-color-8" value="#d4d4d4">
+                        <span class="color-hex-label" id="yarn-color-8-hex">#D4D4D4</span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Color Distance Metric Selector -->
+                  <div class="control-group" id="color-distance-metric-container" style="display: none; margin-top: 8px;">
+                    <label for="color-distance-select" id="color-distance-label">Color Matching Metric</label>
+                    <div class="select-wrapper">
+                      <select id="color-distance-select">
+                        <option value="CIEDE2000" selected>CIEDE2000 (Perceptual LAB)</option>
+                        <option value="RGB">Euclidean RGB (Fast)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Generic Algorithm Parameter 1 -->
+                <div class="control-group" id="algo-parameter-container-1" style="display: none;">
+                  <div class="label-row">
+                    <label for="algo-parameter-val-1" id="algo-parameter-label-1">Parameter 1</label>
+                    <input type="number" id="algo-parameter-val-1" value="4">
+                  </div>
+                  <div class="slider-wrapper">
+                    <input type="range" id="algo-parameter-slider-1" min="1" max="100" value="4">
+                  </div>
+                  <p class="control-help" id="algo-parameter-help-1"></p>
+                </div>
+
+                <!-- Generic Algorithm Parameter 2 -->
+                <div class="control-group" id="algo-parameter-container-2" style="display: none;">
+                  <div class="label-row">
+                    <label for="algo-parameter-val-2" id="algo-parameter-label-2">Parameter 2</label>
+                    <input type="number" id="algo-parameter-val-2" value="2">
+                  </div>
+                  <div class="slider-wrapper">
+                    <input type="range" id="algo-parameter-slider-2" min="1" max="100" value="2">
+                  </div>
+                  <p class="control-help" id="algo-parameter-help-2"></p>
                 </div>
               </div>
 
-              <!-- Generic Algorithm Parameter 1 (Conditional) -->
-              <div class="control-group" id="algo-parameter-container-1" style="display: none;">
-                <div class="label-row">
-                  <label for="algo-parameter-val-1" id="algo-parameter-label-1">Parameter 1</label>
-                  <input type="number" id="algo-parameter-val-1" value="4">
-                </div>
-                <div class="slider-wrapper">
-                  <input type="range" id="algo-parameter-slider-1" min="1" max="100" value="4">
-                </div>
-                <p class="control-help" id="algo-parameter-help-1"></p>
-              </div>
-
-              <!-- Generic Algorithm Parameter 2 (Conditional) -->
-              <div class="control-group" id="algo-parameter-container-2" style="display: none;">
-                <div class="label-row">
-                  <label for="algo-parameter-val-2" id="algo-parameter-label-2">Parameter 2</label>
-                  <input type="number" id="algo-parameter-val-2" value="2">
-                </div>
-                <div class="slider-wrapper">
-                  <input type="range" id="algo-parameter-slider-2" min="1" max="100" value="2">
-                </div>
-                <p class="control-help" id="algo-parameter-help-2"></p>
-              </div>
-            </div>
-
-            <!-- Stray Stitch Cleaner Option (Global) -->
-            <div class="control-group" id="stray-stitch-container">
-              <div style="display: flex; align-items: center;">
+              <!-- Stray Stitch Cleaner -->
+              <div class="control-group" id="stray-stitch-container">
                 <label class="grid-checkbox-switch">
                   <input type="checkbox" id="stray-stitch-checkbox">
                   <span class="switch-slider"></span>
                   <span class="switch-label" id="stray-stitch-label">Clean Stray Stitches</span>
                 </label>
+                <p class="control-help" id="stray-stitch-help">Automatically merges isolated single-pixel stitches into their most prominent surrounding color block to make knitting easier.</p>
               </div>
-              <p class="control-help" id="stray-stitch-help">Automatically merges isolated single-pixel stitches into their most prominent surrounding color block to make knitting easier.</p>
+
+              <!-- Row-by-Row Color Limit -->
+              <div class="control-group" id="row-color-limit-container">
+                <div class="row-limit-header">
+                  <label class="grid-checkbox-switch">
+                    <input type="checkbox" id="row-color-limit-checkbox">
+                    <span class="switch-slider"></span>
+                    <span class="switch-label" id="row-color-limit-label">Limit Colors Per Row</span>
+                  </label>
+                  <div class="row-limit-max">
+                    <label for="row-color-limit-input" id="row-color-limit-max-label">Max:</label>
+                    <input type="number" id="row-color-limit-input" min="2" max="3" value="2">
+                  </div>
+                </div>
+                <p class="control-help" id="row-color-limit-help">Constrains each row to a maximum number of active yarn colors for stranded/Fair Isle knitting compatibility.</p>
+              </div>
             </div>
+          </div>
 
+          <!-- Step 4: Export Settings -->
+          <div class="step-card disabled collapsed" id="step-card-actions">
+            <div class="step-header">
+              <span class="step-badge">4</span>
+              <h3 id="step-actions-title">Export</h3>
+              <svg class="sl-icon sl-icon-sm step-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="step-body">
 
-            <!-- Row-by-Row Color Limit -->
-            <div class="control-group" id="row-color-limit-container">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <label class="grid-checkbox-switch">
-                  <input type="checkbox" id="row-color-limit-checkbox">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="row-color-limit-label">Limit Colors Per Row</span>
-                </label>
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <label for="row-color-limit-input" id="row-color-limit-max-label"
-                    style="font-size: 0.8rem; font-weight: 500; color: var(--color-text-muted); margin: 0;">Max:</label>
-                  <input type="number" id="row-color-limit-input" min="2" max="3" value="2"
-                    style="width: 45px; padding: 4px 6px; font-size: 0.85rem; border: 1px solid var(--color-border); border-radius: 4px;">
+              <!-- Knitting Method -->
+              <div class="control-group" id="knitting-method-container">
+                <label for="knitting-method-select" id="knitting-method-label">Knitting Method</label>
+                <div class="select-wrapper">
+                  <select id="knitting-method-select">
+                    <option value="flat" selected>Flat (Back &amp; Forth)</option>
+                    <option value="circular">Circular (In the Round)</option>
+                  </select>
+                </div>
+                <p class="control-help" id="knitting-method-help">Determines row reading direction and stitch conversion for wrong-side rows in written instructions.</p>
+              </div>
+
+              <!-- Project Title -->
+              <div class="control-group">
+                <label for="pdf-pattern-title" id="pdf-pattern-title-label">Pattern PDF Title</label>
+                <input type="text" id="pdf-pattern-title" class="text-input" value="My Knitting Project" placeholder="Enter title for PDF...">
+              </div>
+
+              <!-- PDF Export Config Toggles -->
+              <div class="control-group">
+                <label id="pdf-options-label">PDF Export Options</label>
+                <div class="toggle-group-vertical">
+                  <label class="grid-checkbox-switch">
+                    <input type="checkbox" id="pdf-include-yarn" checked>
+                    <span class="switch-slider"></span>
+                    <span class="switch-label" id="pdf-include-yarn-label">Include Yarn Usage</span>
+                  </label>
+                  <label class="grid-checkbox-switch">
+                    <input type="checkbox" id="pdf-include-instructions">
+                    <span class="switch-slider"></span>
+                    <span class="switch-label" id="pdf-include-instructions-label">Include Written Instructions</span>
+                  </label>
                 </div>
               </div>
-              <p class="control-help" id="row-color-limit-help">Constrains each row to a maximum number of active yarn colors for stranded/Fair Isle knitting compatibility.</p>
-            </div>
 
-          </div>
-        </div>
-
-        <!-- Step 4: Export Settings -->
-        <div class="step-card disabled collapsed" id="step-card-actions">
-          <div class="step-header">
-            <span class="step-badge">4</span>
-            <h3 id="step-actions-title">Export</h3>
-            <span class="step-chevron">▼</span>
-          </div>
-          <div class="step-body">
-            <!-- Display Toggles -->
-            <div class="control-group">
-              <div class="toggle-group-inline" style="display: flex; gap: 16px; flex-wrap: wrap; padding: 4px 0;">
-                <label class="grid-checkbox-switch" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                  <input type="checkbox" id="grid-checkbox">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="show-outlines-label">Show Outlines</span>
-                </label>
-                <label class="grid-checkbox-switch" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                  <input type="checkbox" id="symbols-checkbox">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="show-symbols-label">Show Symbols</span>
-                </label>
+              <!-- Explicit PNG / PDF / XLS Export Buttons + Reset -->
+              <div class="export-buttons-grid">
+                <button type="button" id="btn-download" class="btn btn-primary" disabled>
+                  <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span id="btn-download-label">PNG</span>
+                </button>
+                <button type="button" id="btn-export-pdf" class="btn btn-primary" disabled>
+                  <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  <span id="btn-export-pdf-label">PDF</span>
+                </button>
+                <button type="button" id="btn-export-xls" class="btn btn-primary" disabled>
+                  <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                  <span id="btn-export-xls-label">XLS</span>
+                </button>
               </div>
-            </div>
-
-            <!-- Stitch Aspect Ratio Select -->
-            <div class="control-group">
-              <label for="stitch-aspect-select" id="stitch-aspect-label">Stitch Aspect Ratio</label>
-              <div class="select-wrapper">
-                <select id="stitch-aspect-select">
-                  <option value="1.0" selected>Square (1:1)</option>
-                  <option value="1.333">Standard Knit (4:3)</option>
-                  <option value="1.25">Sock Knit (5:4)</option>
-                  <option value="1.2">Fine Knit (6:5)</option>
-                </select>
-              </div>
-              <p class="control-help" id="stitch-aspect-help">Real knit stitches are wider than tall. Adjusts display, PDF, and XLS to match physical proportions.</p>
-            </div>
-
-            <!-- Knitting Method (Flat vs Circular) -->
-            <div class="control-group" id="knitting-method-container">
-              <label for="knitting-method-select" id="knitting-method-label">Knitting Method</label>
-              <div class="select-wrapper">
-                <select id="knitting-method-select">
-                  <option value="flat" selected>Flat (Back & Forth)</option>
-                  <option value="circular">Circular (In the Round)</option>
-                </select>
-              </div>
-              <p class="control-help" id="knitting-method-help">Determines row reading direction and stitch conversion for wrong-side rows in written instructions.</p>
-            </div>
-
-            <!-- Project Title (Pattern PDF Title) -->
-            <div class="control-group">
-              <label for="pdf-pattern-title" id="pdf-pattern-title-label" style="font-size: 0.8rem; font-weight: 500; color: var(--color-text-muted); display: block; margin-bottom: 6px;">Pattern PDF Title</label>
-              <input type="text" id="pdf-pattern-title" value="My Knitting Project" placeholder="Enter title for PDF..." style="width: 100%; height: 38px; padding: 6px 12px; font-size: 0.85rem; border: 1px solid var(--color-border); border-radius: var(--border-radius-sm); outline: none; background-color: var(--color-input-bg); color: var(--color-text); box-sizing: border-box; transition: var(--transition);">
-            </div>
-
-            <!-- PDF Export Config Toggles -->
-            <div class="control-group">
-              <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-text); display: block; margin-bottom: 4px;" id="pdf-options-label">PDF Export Options</label>
-              <div class="toggle-group-vertical" style="display: flex; flex-direction: column; gap: 8px;">
-                <label class="grid-checkbox-switch" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                  <input type="checkbox" id="pdf-include-yarn" checked>
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="pdf-include-yarn-label">Include Yarn Usage</span>
-                </label>
-                <label class="grid-checkbox-switch" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                  <input type="checkbox" id="pdf-include-instructions">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="pdf-include-instructions-label">Include Written Instructions</span>
-                </label>
-              </div>
-            </div>
-            
-            <!-- Export dropdown and Reset buttons -->
-            <div class="action-buttons-group-horizontal" style="margin-top: 16px;">
-              <button id="btn-reset" class="btn" title="Reset App">
-                <span class="btn-icon">🔄</span> Reset
+              <button type="button" id="btn-reset" class="btn btn-secondary btn-full" title="Reset App">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span id="btn-reset-label">Reset App</span>
               </button>
-              <div class="select-export-wrapper" id="export-select-wrapper" style="flex: 1.5 1 auto;">
-                <select id="export-select" class="select-export" disabled>
-                  <option value="" disabled selected id="opt-export-placeholder">📥 Export...</option>
-                  <option value="png" id="opt-export-png">💾 Export PNG</option>
-                  <option value="pdf" id="opt-export-pdf">📄 Export PDF</option>
-                  <option value="xls" id="opt-export-xls">📊 Export XLS</option>
-                </select>
-              </div>
             </div>
           </div>
+
         </div>
+
+        <!-- Sticky Sidebar Utility Footer (Language + Help, always accessible when embedded) -->
+        <footer class="sidebar-utility-footer">
+          <div class="lang-selector-container">
+            <svg class="sl-icon sl-icon-sm lang-globe-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <select id="lang-select-sidebar" class="lang-select lang-select-compact" aria-label="Language">
+              <option value="en" selected>EN</option>
+              <option value="pl">PL</option>
+            </select>
+          </div>
+          <button type="button" class="footer-help-btn" id="btn-help">
+            <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span id="btn-help-label">Help</span>
+          </button>
+        </footer>
 
       </aside>
 
-      <!-- Sidebar Toggle Button (Desktop view only, styled as absolute pull-tab) -->
-      <button id="btn-toggle-sidebar-desktop" class="btn-toggle-sidebar" title="Collapse Settings Sidebar">◀</button>
+      <!-- Desktop Sidebar Collapse Pull-Tab -->
+      <button id="btn-toggle-sidebar-desktop" class="btn-toggle-sidebar" type="button" title="Collapse Settings Sidebar" aria-label="Collapse Settings Sidebar">
+        <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
 
-      <!-- Right Column: Interactive Workspace -->
+      <!-- Right Column: Fluid Full-Height Canvas + Collapsible Bottom Dock -->
       <main class="workspace-panel">
 
-        <!-- Canvas Frame -->
+        <!-- Canvas Preview Stage (flex: 1) -->
         <div class="preview-card">
           <div class="preview-header">
             <div class="preview-title">
@@ -621,37 +663,56 @@
               <div class="chart-info-tag" id="chart-info-tag">No active chart</div>
             </div>
 
-            <!-- View Controls & Toolbar -->
+            <!-- Unified Preview Toolbar -->
             <div class="preview-toolbar">
-              <!-- View mode tab switch -->
+              <!-- View Mode Tabs -->
               <div class="view-tabs">
-                <button id="btn-tab-original" class="tab-btn">Original Image</button>
-                <button id="btn-tab-chart" class="tab-btn active">Knitting Chart</button>
+                <button id="btn-tab-original" class="tab-btn" type="button">Original Image</button>
+                <button id="btn-tab-chart" class="tab-btn active" type="button">Knitting Chart</button>
               </div>
-              
-              <!-- (Outlines and symbols toggles moved to sidebar) -->
+
+              <!-- Display Toggles (moved here from Step 4!) -->
+              <div class="toolbar-toggles">
+                <label class="grid-checkbox-switch compact-switch">
+                  <input type="checkbox" id="grid-checkbox">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="show-outlines-label">Outlines</span>
+                </label>
+                <label class="grid-checkbox-switch compact-switch">
+                  <input type="checkbox" id="symbols-checkbox">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="show-symbols-label">Symbols</span>
+                </label>
+              </div>
 
               <!-- Zoom Controls -->
               <div class="zoom-controls">
-                <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out">-</button>
-                <span id="zoom-val" class="zoom-val">100%</span>
-                <button id="btn-zoom-in" class="zoom-btn" title="Zoom In">+</button>
+                <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out" type="button" disabled>&minus;</button>
+                <button id="zoom-val" class="zoom-val" title="Reset Zoom (100%)" type="button">100%</button>
+                <button id="btn-zoom-in" class="zoom-btn" title="Zoom In" type="button" disabled>+</button>
               </div>
 
-              <!-- Canvas actions (change / remove) -->
-              <button id="btn-change-image-canvas" class="btn btn-outline-sage" style="display: none;">
-                <span class="btn-icon">🔄</span> Change Image
+              <!-- Image Quick Actions -->
+              <button id="btn-change-image-canvas" class="btn btn-secondary btn-xs" type="button" style="display: none;">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span id="btn-change-image-label">Change</span>
               </button>
-              <button id="btn-remove-image-canvas" class="btn btn-tertiary" style="display: none;">
-                <span class="btn-icon">🗑️</span> Remove Image
+              <button id="btn-remove-image-canvas" class="btn btn-danger btn-xs" type="button" style="display: none;">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                <span id="btn-remove-image-label">Remove</span>
               </button>
             </div>
           </div>
 
-          <!-- Canvas Drawing Board -->
+          <!-- Fluid Canvas Drawing Board -->
           <div class="canvas-viewport" id="viewport-frame">
             <div id="canvas-container" class="hidden"></div>
-            <div class="canvas-placeholder" id="canvas-placeholder">Knitting chart preview</div>
+            <button type="button" class="canvas-placeholder clickable-placeholder" id="canvas-placeholder">
+              <svg class="sl-icon sl-icon-xl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span class="placeholder-primary" id="viewport-upload-primary">Drop a photo here or click to upload</span>
+              <span class="placeholder-secondary" id="viewport-upload-limits">Supports JPG, PNG, WEBP, HEIC</span>
+            </button>
+
             <!-- Loading Overlay -->
             <div id="loading-overlay" class="loading-overlay" style="display: none;">
               <div class="spinner"></div>
@@ -660,61 +721,110 @@
           </div>
         </div>
 
-        <!-- Stitch & Yarn Legend -->
-        <div class="legend-card collapsed" id="legend-card-yarn">
-          <div class="legend-header">
-            <div style="text-align: left;">
-              <h2 id="yarn-calculator-title">Yarn Consumption Calculator</h2>
-              <p class="legend-description" id="yarn-calculator-desc">This list displays the estimated stitches and yarn color blocks needed.</p>
+        <!-- Collapsible Bottom Dock: Yarn & Symbols | Written Instructions -->
+        <section class="workspace-dock collapsed" id="workspace-dock" aria-label="Chart details dock">
+          <div class="dock-header" id="dock-header">
+            <div class="dock-tabs" role="tablist">
+              <button type="button" class="dock-tab active" id="dock-tab-yarn" data-dock-tab="yarn" role="tab" aria-selected="true">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M4.5 9.5c4.5 1.5 10.5 1.5 15 0"/><path d="M4.5 14.5c4.5-1.5 10.5-1.5 15 0"/><path d="M12 3c2 4 2 14 0 18"/></svg>
+                <span id="yarn-calculator-title">Yarn &amp; Symbols</span>
+                <span class="dock-count-badge" id="dock-yarn-count">0</span>
+              </button>
+              <button type="button" class="dock-tab" id="dock-tab-instructions" data-dock-tab="instructions" role="tab" aria-selected="false">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span id="written-instructions-title">Written Instructions</span>
+              </button>
             </div>
-            <span class="step-chevron">▼</span>
-          </div>
-          <div class="legend-body-wrapper">
-            <!-- Yarn Gauge Calculator Inputs -->
-            <div class="calculator-config">
-              <div class="calc-field">
-                <label for="calc-stitch-length" id="yarn-stitch-length-label">Yarn/Stitch (cm)</label>
-                <input type="number" id="calc-stitch-length" value="3.0" min="0.1" max="25.0" step="0.1">
-              </div>
-              <div class="calc-field">
-                <label for="calc-skein-length" id="yarn-skein-length-label">Meters/Skein</label>
-                <input type="number" id="calc-skein-length" value="200" min="10" max="2000" step="10">
-              </div>
-            </div>
-            <div class="legend-body" id="legend-container">
-              <div class="empty-legend-message">
-                <div class="empty-wool-icon">🧶</div>
-                <p>Upload an image to calculate stitch colors.</p>
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Written Instructions Step Card -->
-        <div class="legend-card disabled collapsed" id="step-card-written-instructions"
-          style="opacity: 0.5; pointer-events: none;">
-          <div class="legend-header">
-            <div style="text-align: left; flex: 1;">
-              <h2 id="written-instructions-title">Written Instructions</h2>
-              <p class="legend-description" id="written-instructions-desc" style="margin: 4px 0 0 0;">Follow these sequential row-by-row instructions to knit this pattern.</p>
+            <button type="button" class="icon-btn dock-toggle-btn" id="btn-toggle-dock" aria-label="Toggle dock panel" aria-expanded="false" title="Expand panel">
+              <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+          </div>
+
+          <div class="dock-body" id="workspace-dock-body">
+            <!-- Dock Panel 1: Yarn Consumption & Symbol Mapping -->
+            <div class="dock-panel active" id="dock-panel-yarn">
+              <div class="dock-panel-toolbar">
+                <p class="dock-panel-desc" id="yarn-calculator-desc">Estimated stitches, yarn yardage, and stitch symbol mapping per color.</p>
+                <div class="calculator-config">
+                  <div class="calc-field">
+                    <label for="calc-stitch-length" id="yarn-stitch-length-label">Yarn/Stitch (cm)</label>
+                    <input type="number" id="calc-stitch-length" value="3.0" min="0.1" max="25.0" step="0.1">
+                  </div>
+                  <div class="calc-field">
+                    <label for="calc-skein-length" id="yarn-skein-length-label">Meters/Skein</label>
+                    <input type="number" id="calc-skein-length" value="200" min="10" max="2000" step="10">
+                  </div>
+                </div>
+              </div>
+              <div class="legend-body" id="legend-container">
+                <div class="empty-legend-message">
+                  <p>Upload an image to calculate stitch colors.</p>
+                </div>
+              </div>
             </div>
-            <div style="margin-left: 10px; display: flex; align-items: center;">
-              <span class="step-chevron">▼</span>
+
+            <!-- Dock Panel 2: Written Instructions -->
+            <div class="dock-panel" id="dock-panel-instructions">
+              <div class="dock-panel-toolbar">
+                <p class="dock-panel-desc" id="written-instructions-desc">Follow these sequential row-by-row instructions to knit this pattern.</p>
+                <button type="button" id="btn-copy-instructions" class="btn btn-secondary btn-xs" disabled>Copy Text</button>
+              </div>
+              <div class="instructions-body">
+                <textarea id="written-instructions-textarea" readonly placeholder="Generate chart to view written instructions..."></textarea>
+              </div>
             </div>
           </div>
-          <div class="instructions-body-wrapper">
-            <div class="instructions-actions">
-              <button id="btn-copy-instructions" class="btn btn-secondary btn-sm" disabled>Copy Text</button>
-            </div>
-            <div class="instructions-body">
-              <textarea id="written-instructions-textarea" readonly placeholder="Generate chart to view written instructions..."></textarea>
-            </div>
-          </div>
-        </div>
+        </section>
 
       </main>
-
     </div>
+  </div>
+
+  <!-- Bilingual Help Modal -->
+  <div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-content">
+      <button class="icon-btn modal-close" id="btn-close-modal" type="button" aria-label="Close modal">
+        <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <h2 id="help-modal-title">How to Use Knitting Chart Generator</h2>
+      <div class="modal-body" id="help-modal-body">
+        <div class="help-step">
+          <span class="help-num">1</span>
+          <div class="help-text">
+            <h3 id="help-step-1-title">Import Photo</h3>
+            <p id="help-step-1-desc">Drag &amp; drop or click to upload a JPG, PNG, WEBP, or HEIC image. Your image stays in your browser.</p>
+          </div>
+        </div>
+        <div class="help-step">
+          <span class="help-num">2</span>
+          <div class="help-text">
+            <h3 id="help-step-2-title">Grid &amp; Image Prep</h3>
+            <p id="help-step-2-desc">Set target stitch width, real stitch aspect ratio (e.g. 4:3 for stockinette), and brightness/contrast. Expand Advanced Prep for smoothing and morphological cleanup.</p>
+          </div>
+        </div>
+        <div class="help-step">
+          <span class="help-num">3</span>
+          <div class="help-text">
+            <h3 id="help-step-3-title">Choose Color Algorithm</h3>
+            <p id="help-step-3-desc">Search or filter 46 dithering, quantization, halftone, and pattern modes. Customize yarn colors, rotate palettes, clean stray stitches, or limit colors per row for Fair Isle.</p>
+          </div>
+        </div>
+        <div class="help-step">
+          <span class="help-num">4</span>
+          <div class="help-text">
+            <h3 id="help-step-4-title">Inspect Yarn, Symbols &amp; Export</h3>
+            <p id="help-step-4-desc">Toggle Outlines and Symbols right on the preview bar, expand the bottom dock to map stitch symbols or copy row-by-row instructions, and export as PNG, PDF, or XLS.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div class="sl-toast" id="toast" data-type="success" role="status" aria-live="polite">
+    <span class="sl-toast-icon" id="toast-icon"></span>
+    <span class="toast-message"></span>
   </div>
 
   <!-- Drawer Backdrop Overlay -->

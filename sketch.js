@@ -76,12 +76,14 @@ let zoomLevel = 1.0;
 let updateZoom = function() {};
 
 function setup() {
-  // Canvas creation
+  // Canvas creation (fluidly fit inside viewport frame)
   let viewportFrameEl = document.getElementById('viewport-frame');
-  let containerWidth = viewportFrameEl.clientWidth - 40; 
-  let canvasWidth = min(containerWidth, 800);
-  let canvasHeight = canvasWidth * 0.75;
-  
+  let availW = Math.max(280, (viewportFrameEl ? viewportFrameEl.clientWidth : 800) - 36);
+  let availH = Math.max(240, (viewportFrameEl ? viewportFrameEl.clientHeight : 600) - 36);
+  let canvasWidth = Math.min(availW, 960);
+  let canvasHeight = Math.min(availH, Math.round(canvasWidth * 0.75));
+  if (canvasHeight < 240) canvasHeight = 240;
+
   let canvas = createCanvas(canvasWidth, canvasHeight);
   canvas.parent('canvas-container');
 
@@ -452,9 +454,14 @@ function setup() {
   btnCopyInstructions.addEventListener('click', () => {
     writtenInstructionsTextarea.select();
     navigator.clipboard.writeText(writtenInstructionsTextarea.value);
-    btnCopyInstructions.textContent = "Copied!";
+    const copiedLabel = currentLanguage === 'pl' ? 'Skopiowano!' : 'Copied!';
+    const defaultLabel = currentLanguage === 'pl' ? 'Kopiuj tekst' : 'Copy Text';
+    btnCopyInstructions.textContent = copiedLabel;
+    if (typeof showToast === 'function') {
+      showToast(currentLanguage === 'pl' ? 'Instrukcja skopiowana do schowka' : 'Written instructions copied to clipboard', 'success');
+    }
     setTimeout(() => {
-      btnCopyInstructions.textContent = "Copy Text";
+      btnCopyInstructions.textContent = defaultLabel;
     }, 2000);
   });
 
@@ -465,8 +472,22 @@ function setup() {
     });
   }
   if (btnDownload) btnDownload.addEventListener('click', saveChart);
-  if (btnExportPDF) btnExportPDF.addEventListener('click', exportPDF);
-  if (btnExportXLS) btnExportXLS.addEventListener('click', exportXLS);
+  if (btnExportPDF) {
+    btnExportPDF.addEventListener('click', () => {
+      exportPDF();
+      if (typeof showToast === 'function') {
+        showToast(currentLanguage === 'pl' ? 'Wyeksportowano wzór PDF' : 'Pattern PDF exported', 'success');
+      }
+    });
+  }
+  if (btnExportXLS) {
+    btnExportXLS.addEventListener('click', () => {
+      exportXLS();
+      if (typeof showToast === 'function') {
+        showToast(currentLanguage === 'pl' ? 'Wyeksportowano arkusz XLS' : 'Spreadsheet XLS exported', 'success');
+      }
+    });
+  }
   if (btnReset) btnReset.addEventListener('click', handleResetClick);
 
   if (exportSelect) {
@@ -479,7 +500,6 @@ function setup() {
       } else if (val === 'xls') {
         exportXLS();
       }
-      // Reset select to placeholder
       exportSelect.value = '';
     });
   }
@@ -498,8 +518,6 @@ function setup() {
     includeInstructionsEl.addEventListener('change', updateURLParams);
   }
 
-
-
   // File Upload Handlers (Standard and drag-and-drop)
   fileInput.addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -510,6 +528,13 @@ function setup() {
   dropzone.addEventListener('click', () => {
     fileInput.click();
   });
+
+  let canvasPlaceholderBtn = document.getElementById('canvas-placeholder');
+  if (canvasPlaceholderBtn) {
+    canvasPlaceholderBtn.addEventListener('click', () => {
+      fileInput.click();
+    });
+  }
 
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -537,7 +562,6 @@ function setup() {
     });
 
     viewportFrame.addEventListener('dragleave', (e) => {
-      // Only remove if leaving the viewport entirely (not entering a child)
       if (!viewportFrame.contains(e.relatedTarget)) {
         viewportFrame.classList.remove('dragover');
       }
@@ -625,10 +649,9 @@ function setup() {
     drawerBackdrop.addEventListener('click', closeDrawer);
   }
 
-  // Desktop Sidebar Collapse toggle logic
+  // Desktop Sidebar Collapse toggle logic (CSS rotates SVG chevron)
   let btnToggleSidebarDesktop = document.getElementById('btn-toggle-sidebar-desktop');
   if (btnToggleSidebarDesktop && sidebarPanel) {
-    // Listen to transitionend on sidebarPanel to trigger canvas resize
     sidebarPanel.addEventListener('transitionend', (e) => {
       if (e.propertyName === 'width') {
         windowResized();
@@ -638,11 +661,6 @@ function setup() {
     btnToggleSidebarDesktop.addEventListener('click', () => {
       sidebarPanel.classList.toggle('collapsed');
       let isCollapsed = sidebarPanel.classList.contains('collapsed');
-      
-      // Update button text icon
-      btnToggleSidebarDesktop.textContent = isCollapsed ? '▶' : '◀';
-      
-      // Update button title
       if (currentLanguage === 'pl') {
         btnToggleSidebarDesktop.title = isCollapsed ? 'Rozwiń panel ustawień' : 'Zwiń panel ustawień';
       } else {
@@ -652,33 +670,41 @@ function setup() {
   }
 
   // Canvas Font and alignments
-  textFont('Outfit');
+  textFont('JetBrains Mono');
   textAlign(CENTER, CENTER);
   textSize(16);
-  // Language Selectors Sync and Init
+
+  // Language Selectors Sync (Desktop header + Mobile bar + Sidebar footer)
   let langSelectDesktop = document.getElementById('lang-select-desktop');
   let langSelectMobile = document.getElementById('lang-select-mobile');
+  let langSelectSidebar = document.getElementById('lang-select-sidebar');
 
   function syncAndSetLanguage(lang) {
     if (langSelectDesktop) langSelectDesktop.value = lang;
     if (langSelectMobile) langSelectMobile.value = lang;
-    localStorage.setItem('knitting-chart-lang', lang);
+    if (langSelectSidebar) langSelectSidebar.value = lang;
+    try { localStorage.setItem('knitting-chart-lang', lang); } catch (e) {}
     setLanguage(lang);
   }
 
-  if (langSelectDesktop) {
-    langSelectDesktop.addEventListener('change', (e) => {
-      syncAndSetLanguage(e.target.value);
-    });
-  }
-  if (langSelectMobile) {
-    langSelectMobile.addEventListener('change', (e) => {
-      syncAndSetLanguage(e.target.value);
-    });
-  }
+  [langSelectDesktop, langSelectMobile, langSelectSidebar].forEach(sel => {
+    if (sel) {
+      sel.addEventListener('change', (e) => syncAndSetLanguage(e.target.value));
+    }
+  });
+
+  // Initialize Searchable Categorized Algorithm Browser
+  initAlgorithmBrowser();
+
+  // Initialize Collapsible Bottom Dock (Yarn & Symbols | Written Instructions)
+  initWorkspaceDock();
+
+  // Initialize Bilingual Help Modal
+  initHelpModal();
 
   // Restore saved language
-  let savedLang = localStorage.getItem('knitting-chart-lang') || 'en';
+  let savedLang = 'en';
+  try { savedLang = localStorage.getItem('knitting-chart-lang') || 'en'; } catch (e) {}
   syncAndSetLanguage(savedLang);
 
   // Original vs Chart Tabs
@@ -699,7 +725,7 @@ function setup() {
     });
   }
 
-  // Canvas Zoom Controls
+  // Canvas Zoom Controls (click zoom % to reset to 100%)
   let zoomInBtn = document.getElementById('btn-zoom-in');
   let zoomOutBtn = document.getElementById('btn-zoom-out');
   let zoomVal = document.getElementById('zoom-val');
@@ -726,6 +752,12 @@ function setup() {
       updateZoom();
     });
   }
+  if (zoomVal) {
+    zoomVal.addEventListener('click', () => {
+      zoomLevel = 1.0;
+      updateZoom();
+    });
+  }
 
   // Set canvas scale baseline
   baseCanvasWidth = canvasWidth;
@@ -745,6 +777,8 @@ function setup() {
 
   loadSettingsFromURL();
   toggleConditionalFields();
+  renderAlgorithmList();
+  updateAdvancedPrepBadge();
 
   // Try to load any saved image from IndexedDB on page load
   getSavedImageFromDB((err, savedBlob) => {
@@ -755,6 +789,192 @@ function setup() {
     if (savedBlob) {
       executeUpload(savedBlob);
     }
+  });
+}
+
+// ==========================================================================
+// UI ENHANCEMENTS: ALGORITHM BROWSER, ADVANCED PREP BADGE, DOCK, HELP MODAL
+// ==========================================================================
+let algoActiveCategory = 'all';
+let algoSearchQuery = '';
+
+function initAlgorithmBrowser() {
+  const searchInput = document.getElementById('algo-search-input');
+  const catTabs = document.querySelectorAll('.algo-cat-btn');
+
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      algoSearchQuery = (e.target.value || '').trim().toLowerCase();
+      renderAlgorithmList();
+    });
+  }
+
+  catTabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      algoActiveCategory = btn.getAttribute('data-cat') || 'all';
+      catTabs.forEach(b => b.classList.toggle('active', b === btn));
+      renderAlgorithmList();
+    });
+  });
+
+  renderAlgorithmList();
+}
+
+function renderAlgorithmList() {
+  const listEl = document.getElementById('algo-list');
+  const selectEl = document.getElementById('color-mode-select');
+  if (!listEl || !selectEl) return;
+
+  const currentVal = selectEl.value;
+  const optgroups = selectEl.querySelectorAll('optgroup');
+  const items = [];
+
+  optgroups.forEach(og => {
+    const rawCat = og.getAttribute('data-cat-key') || og.getAttribute('label');
+    if (!og.getAttribute('data-cat-key')) {
+      og.setAttribute('data-cat-key', rawCat);
+    }
+    const catKey = og.getAttribute('data-cat-key');
+    if (algoActiveCategory !== 'all' && catKey !== algoActiveCategory) return;
+
+    og.querySelectorAll('option').forEach(opt => {
+      const label = opt.textContent.trim();
+      const val = opt.value;
+      if (algoSearchQuery && !label.toLowerCase().includes(algoSearchQuery) && !val.toLowerCase().includes(algoSearchQuery)) {
+        return;
+      }
+      items.push({ val, label });
+    });
+  });
+
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="algo-empty">${currentLanguage === 'pl' ? 'Brak pasujących algorytmów' : 'No matching algorithms'}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items.map(item => {
+    const isActive = item.val === currentVal;
+    const safeVal = item.val.replace(/"/g, '&quot;');
+    return `<button type="button" class="algo-option-btn ${isActive ? 'active' : ''}" role="option" aria-selected="${isActive}" data-algo-val="${safeVal}"><span>${item.label}</span></button>`;
+  }).join('');
+
+  listEl.querySelectorAll('.algo-option-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.getAttribute('data-algo-val');
+      if (val && selectEl.value !== val) {
+        selectEl.value = val;
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      renderAlgorithmList();
+    });
+  });
+}
+
+function updateAdvancedPrepBadge() {
+  const badge = document.getElementById('advanced-prep-badge');
+  if (!badge) return;
+  let activeCount = 0;
+  if (histEqCheckbox && histEqCheckbox.checked) activeCount++;
+  if (smoothingSlider && parseInt(smoothingSlider.value) > 0) activeCount++;
+  if (bilateralSlider && parseInt(bilateralSlider.value) > 0) activeCount++;
+  if (kuwaharaSlider && parseInt(kuwaharaSlider.value) > 0) activeCount++;
+  if (morphCleanupSelect && morphCleanupSelect.value !== 'none') activeCount++;
+
+  if (activeCount > 0) {
+    badge.textContent = String(activeCount);
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function initWorkspaceDock() {
+  const dock = document.getElementById('workspace-dock');
+  const dockHeader = document.getElementById('dock-header');
+  const toggleBtn = document.getElementById('btn-toggle-dock');
+  const dockTabs = document.querySelectorAll('.dock-tab');
+  const dockPanels = {
+    yarn: document.getElementById('dock-panel-yarn'),
+    instructions: document.getElementById('dock-panel-instructions')
+  };
+
+  if (!dock) return;
+
+  const setDockOpen = (open) => {
+    dock.classList.toggle('collapsed', !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggleBtn.title = open ? 'Collapse panel' : 'Expand panel';
+    }
+    requestAnimationFrame(() => windowResized());
+  };
+
+  const selectDockTab = (tabName) => {
+    dockTabs.forEach(t => {
+      const active = t.getAttribute('data-dock-tab') === tabName;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    Object.keys(dockPanels).forEach(k => {
+      if (dockPanels[k]) dockPanels[k].classList.toggle('active', k === tabName);
+    });
+    if (dock.classList.contains('collapsed')) {
+      setDockOpen(true);
+    }
+  };
+
+  dockTabs.forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectDockTab(tab.getAttribute('data-dock-tab'));
+    });
+  });
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setDockOpen(dock.classList.contains('collapsed'));
+    });
+  }
+
+  if (dockHeader) {
+    dockHeader.addEventListener('click', () => {
+      setDockOpen(dock.classList.contains('collapsed'));
+    });
+  }
+}
+
+function initHelpModal() {
+  const helpModal = document.getElementById('help-modal');
+  const closeBtn = document.getElementById('btn-close-modal');
+  const triggers = [
+    document.getElementById('btn-help'),
+    document.getElementById('btn-help-header'),
+    document.getElementById('btn-help-mobile')
+  ].filter(Boolean);
+
+  if (!helpModal || !closeBtn) return;
+
+  const openModal = () => {
+    helpModal.classList.remove('hidden');
+    helpModal.offsetHeight;
+    helpModal.classList.add('show');
+  };
+
+  const closeModal = () => {
+    helpModal.classList.remove('show');
+    setTimeout(() => {
+      if (!helpModal.classList.contains('show')) helpModal.classList.add('hidden');
+    }, 220);
+  };
+
+  triggers.forEach(btn => btn.addEventListener('click', openModal));
+  closeBtn.addEventListener('click', closeModal);
+  helpModal.addEventListener('click', (e) => {
+    if (e.target === helpModal) closeModal();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !helpModal.classList.contains('hidden')) closeModal();
   });
 }
 
@@ -986,18 +1206,20 @@ function getAdjustedSymbols() {
 function windowResized() {
   let viewportFrameEl = document.getElementById('viewport-frame');
   if (!viewportFrameEl) return;
-  let containerWidth = viewportFrameEl.clientWidth - 40;
-  let canvasWidth = min(containerWidth, 800);
-  let canvasHeight = canvasWidth * 0.75;
+  let availW = Math.max(240, viewportFrameEl.clientWidth - 36);
+  let availH = Math.max(220, viewportFrameEl.clientHeight - 36);
+  let canvasWidth = Math.min(availW, 960);
+  let canvasHeight = Math.min(availH, Math.round(canvasWidth * 0.75));
+  if (canvasHeight < 220) canvasHeight = 220;
   resizeCanvas(canvasWidth, canvasHeight);
-  
+
   // Update zoom baselines and scale
   baseCanvasWidth = canvasWidth;
   baseCanvasHeight = canvasHeight;
   if (typeof updateZoom === 'function') {
     updateZoom();
   }
-  
+
   loop();
 }
 
@@ -1209,6 +1431,11 @@ function updateURLParams() {
     if (val !== false) params.set('pdfInstructions', '1');
   }
 
+  // Preserve embedded studio mode flag if active
+  if (document.documentElement.getAttribute('data-embed') === 'true') {
+    params.set('embed', '1');
+  }
+
   // Replace URL
   let paramStr = params.toString();
   let newUrl = window.location.pathname + (paramStr ? '?' + paramStr : '');
@@ -1321,6 +1548,7 @@ function applySettingValue(propertyName, value) {
   } else if (propertyName === 'mode') {
     colorModeSelect.value = value;
     toggleConditionalFields();
+    renderAlgorithmList();
   } else if (propertyName === 'levels') {
     colorLevelsInput.value = value;
   } else if (propertyName === 'brightness') {
@@ -1374,6 +1602,7 @@ function applySettingValue(propertyName, value) {
       if (algoParamSlider2) algoParamSlider2.value = value;
     }
   }
+  updateAdvancedPrepBadge();
 }
 
 
@@ -1880,6 +2109,9 @@ function generateChart() {
 function saveChart() {
   if (processedImg) {
     processedImg.save(APP_STRINGS.FILENAME, 'png');
+    if (typeof showToast === 'function') {
+      showToast(currentLanguage === 'pl' ? 'Wyeksportowano schemat PNG' : 'Chart PNG exported', 'success');
+    }
   } else {
     alert(APP_STRINGS.ALERT_NO_CHART);
   }
@@ -1956,12 +2188,18 @@ function resetApp() {
     if (err) console.error("Error deleting image from IndexedDB:", err);
   });
   
-  // Clear URL query parameters
-  let cleanUrl = window.location.pathname;
+  // Clear URL query parameters (preserving embed=1 if embedded)
+  let cleanUrl = window.location.pathname + (document.documentElement.getAttribute('data-embed') === 'true' ? '?embed=1' : '');
   window.history.replaceState({ path: cleanUrl }, '', cleanUrl);
   
   toggleConditionalFields();
+  renderAlgorithmList();
+  updateAdvancedPrepBadge();
   updateStepCardsState(false);
+
+  if (typeof showToast === 'function') {
+    showToast(currentLanguage === 'pl' ? 'Zresetowano ustawienia' : 'Settings reset', 'info');
+  }
 }
 
 function updateStepCardsState(hasImage) {
@@ -2266,11 +2504,12 @@ function getActiveCustomColors() {
 
 function updateLegend() {
   let container = document.getElementById('legend-container');
-  
+  let dockYarnCount = document.getElementById('dock-yarn-count');
+
   if (!processedImg) {
+    if (dockYarnCount) dockYarnCount.textContent = '0';
     container.innerHTML = `
       <div class="empty-legend-message">
-        <div class="empty-wool-icon">🧶</div>
         <p>${currentLanguage === 'pl' ? "Załaduj obraz, aby obliczyć kolory oczek." : "Upload an image to calculate stitch colors."}</p>
       </div>
     `;
@@ -2305,6 +2544,7 @@ function updateLegend() {
   }
 
   swatches.sort((a, b) => b.count - a.count);
+  if (dockYarnCount) dockYarnCount.textContent = String(swatches.length);
 
   let stitchLength = (calcStitchLengthInput && parseFloat(calcStitchLengthInput.value)) || 3.0;
   let skeinLength = (calcSkeinLengthInput && parseFloat(calcSkeinLengthInput.value)) || 200;
@@ -2585,8 +2825,9 @@ function setLanguage(lang) {
     }
   }
   
-  // Re-trigger dynamic configurations, legends, written instructions if image is processed
+  // Re-trigger dynamic configurations, algorithm browser, legends, written instructions
   toggleConditionalFields();
+  renderAlgorithmList();
   if (processedImg) {
     updateLegend();
     generateWrittenInstructions();
