@@ -582,10 +582,10 @@ function exportXLS() {
       border: 1px solid #CCCCCC;
     }
     .header-cell {
-      background-color: #FAF6F0;
-      color: #64756D;
+      background-color: #FDF2F8;
+      color: #9D174D;
       font-weight: bold;
-      border: 1px solid #C8C2B5;
+      border: 1px solid #F3D5E4;
     }
   </style>
 </head>
