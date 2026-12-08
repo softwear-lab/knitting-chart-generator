@@ -283,7 +283,9 @@ async function exportPDF() {
   // Layout spacing
   let gridMargin = 30; 
   let stitchAspectSelectEl = document.getElementById('stitch-aspect-select');
-  let aspect = (stitchAspectSelectEl && parseFloat(stitchAspectSelectEl.value)) || 1.0;
+  let aspect = (typeof getStitchAspectRatio === 'function')
+    ? getStitchAspectRatio()
+    : ((stitchAspectSelectEl && parseFloat(stitchAspectSelectEl.value)) || 1.0);
   let maxW = 210 - gridMargin * 2; // 150 mm
   let maxH = 297 - gridMargin * 2; // 237 mm
   
@@ -546,7 +548,9 @@ function exportXLS() {
   let rows = processedImg.height;
 
   let stitchAspectSelectEl = document.getElementById('stitch-aspect-select');
-  let aspect = (stitchAspectSelectEl && parseFloat(stitchAspectSelectEl.value)) || 1.0;
+  let aspect = (typeof getStitchAspectRatio === 'function')
+    ? getStitchAspectRatio()
+    : ((stitchAspectSelectEl && parseFloat(stitchAspectSelectEl.value)) || 1.0);
   let cellHeightPt = 25;
   let cellWidthPt = cellHeightPt * aspect;
 

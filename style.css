@@ -2165,5 +2165,192 @@ body[data-has-image="false"] .canvas-viewport.dragover .clickable-placeholder {
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
+  flex-wrap: wrap;
 }
+
+/* ==========================================================================
+   Phase 1 Maker & Friction Controls (Custom Gauge, Floats, Paint Bar, Sample)
+   ========================================================================== */
+html[data-embed="true"] .sidebar-utility-row .lang-selector-container {
+  display: none;
+}
+
+.empty-drop-wrapper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: calc(100% - 2rem);
+  max-width: 440px;
+  z-index: 5;
+}
+
+.empty-drop-wrapper .canvas-placeholder {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+}
+
+.empty-drop-wrapper.hidden {
+  display: none;
+}
+
+.sample-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--sl-text-muted);
+  font-family: var(--sl-font-ui);
+  font-size: 0.74rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0.25rem 0.5rem;
+  transition: color var(--sl-transition);
+}
+
+.sample-link-btn:hover {
+  color: var(--sl-accent);
+}
+
+/* Custom Swatch Gauge Row */
+.custom-gauge-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  padding: 0.5rem;
+  border: 1px solid var(--sl-border-subtle);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-bg-inset);
+}
+
+.custom-gauge-row.hidden {
+  display: none;
+}
+
+.custom-gauge-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.custom-gauge-field label {
+  font-size: 0.68rem;
+  color: var(--sl-text-muted);
+}
+
+.custom-gauge-field input {
+  width: 100%;
+  padding: 0.28rem 0.45rem;
+  font-size: 0.75rem;
+  font-family: var(--sl-font-ui);
+  background: var(--sl-bg);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  color: var(--sl-text);
+}
+
+/* Fair Isle Float Warning Pill */
+.float-warning-pill {
+  font-size: 0.69rem;
+  font-weight: 600;
+  padding: 0.16rem 0.5rem;
+  border-radius: var(--sl-radius-sm);
+  border: 1px solid var(--sl-success-border);
+  background: var(--sl-success-soft);
+  color: var(--sl-success);
+  white-space: nowrap;
+}
+
+.float-warning-pill.has-warning {
+  border-color: var(--sl-danger-border, rgba(239, 68, 68, 0.4));
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--sl-danger, #ef4444);
+}
+
+.float-warning-pill.hidden {
+  display: none;
+}
+
+/* Paint Mode Toggle & Inline Brush Bar */
+#btn-paint-mode.active {
+  border-color: var(--sl-accent);
+  background: var(--sl-accent-soft);
+  color: var(--sl-accent);
+}
+
+.paint-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-bg-inset);
+  flex-shrink: 0;
+}
+
+.paint-mode-bar.hidden {
+  display: none;
+}
+
+.paint-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.paint-bar-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--sl-text-muted);
+}
+
+.paint-swatches {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.paint-swatch-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--sl-radius-sm);
+  border: 1.5px solid var(--sl-border-strong);
+  cursor: pointer;
+  padding: 0;
+  transition: transform var(--sl-transition), box-shadow var(--sl-transition);
+}
+
+.paint-swatch-btn:hover {
+  transform: scale(1.1);
+}
+
+.paint-swatch-btn.active {
+  border-color: var(--sl-accent);
+  box-shadow: 0 0 0 2px var(--sl-accent-soft), 0 0 0 3px var(--sl-accent);
+  transform: scale(1.08);
+}
+
+.paint-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+#canvas-container.paint-cursor canvas {
+  cursor: crosshair;
+}
+
 

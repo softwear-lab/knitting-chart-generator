@@ -388,6 +388,7 @@ function setup() {
   });
 
   stitchAspectSelect.addEventListener('change', () => {
+    syncCustomGaugeVisibility();
     updateURLParams();
     loop();
   });
@@ -667,17 +668,27 @@ function setup() {
   let langSelectMobile = document.getElementById('lang-select-mobile');
   let langSelectSidebar = document.getElementById('lang-select-sidebar');
 
-  function syncAndSetLanguage(lang) {
-    if (langSelectDesktop) langSelectDesktop.value = lang;
-    if (langSelectMobile) langSelectMobile.value = lang;
-    if (langSelectSidebar) langSelectSidebar.value = lang;
-    try { localStorage.setItem('knitting-chart-lang', lang); } catch (e) {}
-    setLanguage(lang);
+  function syncAndSetLanguage(lang, broadcast = true) {
+    const normalized = lang === 'pl' ? 'pl' : 'en';
+    if (langSelectDesktop) langSelectDesktop.value = normalized;
+    if (langSelectMobile) langSelectMobile.value = normalized;
+    if (langSelectSidebar) langSelectSidebar.value = normalized;
+    try {
+      localStorage.setItem('softwear-lang', normalized);
+      localStorage.setItem('knitting-chart-lang', normalized);
+    } catch (e) {}
+    setLanguage(normalized);
+    if (broadcast && window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'lang-change', lang: normalized }, '*');
+      } catch (e) {}
+    }
   }
+  window.syncAndSetLanguage = syncAndSetLanguage;
 
   [langSelectDesktop, langSelectMobile, langSelectSidebar].forEach(sel => {
     if (sel) {
-      sel.addEventListener('change', (e) => syncAndSetLanguage(e.target.value));
+      sel.addEventListener('change', (e) => syncAndSetLanguage(e.target.value, true));
     }
   });
 
@@ -690,10 +701,13 @@ function setup() {
   // Initialize Bilingual Help Modal
   initHelpModal();
 
-  // Restore saved language
+  // Initialize Phase 1 Maker & Friction Features (Paste, Sample, Rotate, Custom Gauge, Floats, Paint, Hub Sync)
+  initPhase1MakerFeatures();
+
+  // Restore saved language (prefer shared softwear-lang key)
   let savedLang = 'en';
-  try { savedLang = localStorage.getItem('knitting-chart-lang') || 'en'; } catch (e) {}
-  syncAndSetLanguage(savedLang);
+  try { savedLang = localStorage.getItem('softwear-lang') || localStorage.getItem('knitting-chart-lang') || 'en'; } catch (e) {}
+  syncAndSetLanguage(savedLang, false);
 
   // Original vs Chart Tabs
   let btnTabOriginal = document.getElementById('btn-tab-original');
@@ -1083,6 +1097,11 @@ function draw() {
     }
 
 
+    // Render Fair Isle float warnings if enabled
+    if (viewMode !== 'original' && typeof drawFloatWarnings === 'function') {
+      drawFloatWarnings(params);
+    }
+
   } else {
     fill(113, 113, 122); // zinc-500 muted text
     noStroke();
@@ -1267,7 +1286,9 @@ function windowResized() {
 
 function getGridParams() {
   if (!processedImg) return null;
-  let aspect = (stitchAspectSelect && parseFloat(stitchAspectSelect.value)) || 1.0;
+  let aspect = (typeof getStitchAspectRatio === 'function')
+    ? getStitchAspectRatio()
+    : ((stitchAspectSelect && parseFloat(stitchAspectSelect.value)) || 1.0);
   let cellW = width / (processedImg.width * aspect);
   let cellH = height / processedImg.height;
   let cellSize = min(cellW, cellH) * 0.88; 
@@ -2133,6 +2154,11 @@ function generateChart() {
     // Generate written instructions
     generateWrittenInstructions();
 
+    // Notify Phase 1 maker tools (paint base snapshot, swatches, Fair Isle float analysis)
+    if (typeof onChartGeneratedForMakerTools === 'function') {
+      onChartGeneratedForMakerTools();
+    }
+
     // Close mobile settings drawer
     let sidebarPanel = document.querySelector('.sidebar-panel');
     let drawerBackdrop = document.getElementById('drawer-backdrop');
@@ -2146,9 +2172,29 @@ function generateChart() {
 
 function saveChart() {
   if (processedImg) {
-    processedImg.save(APP_STRINGS.FILENAME, 'png');
-    if (typeof showToast === 'function') {
-      showToast(currentLanguage === 'pl' ? 'Wyeksportowano schemat PNG' : 'Chart PNG exported', 'success');
+    const mirrorChk = document.getElementById('export-mirror-kh930');
+    const shouldMirror = Boolean(mirrorChk && mirrorChk.checked);
+    if (shouldMirror) {
+      const c = document.createElement('canvas');
+      c.width = processedImg.width;
+      c.height = processedImg.height;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(c.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(processedImg.canvas || processedImg.elt, 0, 0);
+      const link = document.createElement('a');
+      link.download = `${APP_STRINGS.FILENAME}_kh930_mirrored.png`;
+      link.href = c.toDataURL('image/png');
+      link.click();
+      if (typeof showToast === 'function') {
+        showToast(currentLanguage === 'pl' ? 'Wyeksportowano lustrzany schemat PNG (KH-930)' : 'Mirrored KH-930 PNG exported', 'success');
+      }
+    } else {
+      processedImg.save(APP_STRINGS.FILENAME, 'png');
+      if (typeof showToast === 'function') {
+        showToast(currentLanguage === 'pl' ? 'Wyeksportowano schemat PNG' : 'Chart PNG exported', 'success');
+      }
     }
   } else {
     alert(APP_STRINGS.ALERT_NO_CHART);
@@ -2185,6 +2231,14 @@ function resetApp() {
   });
   gridCheckbox.checked = DEFAULTS.GRID_ENABLED;
   symbolsCheckbox.checked = false;
+
+  const floatsChk = document.getElementById('floats-checkbox');
+  if (floatsChk) floatsChk.checked = false;
+  const maxFloatEl = document.getElementById('max-float-input');
+  if (maxFloatEl) maxFloatEl.value = 5;
+  const mirrorChk = document.getElementById('export-mirror-kh930');
+  if (mirrorChk) mirrorChk.checked = false;
+  if (typeof setPaintMode === 'function') setPaintMode(false);
   
   updateVisiblePalettePickers();
 
@@ -2192,6 +2246,7 @@ function resetApp() {
   kuwaharaSlider.value = 0;
   kuwaharaVal.value = 0;
   stitchAspectSelect.value = "1.0";
+  if (typeof syncCustomGaugeVisibility === 'function') syncCustomGaugeVisibility();
   knittingMethodSelect.value = "flat";
   colorDistanceSelect.value = "CIEDE2000";
 
@@ -2253,12 +2308,14 @@ function updateStepCardsState(hasImage) {
   let dropzoneEl = document.getElementById('dropzone');
   let uploadStatusBox = document.getElementById('upload-status-box');
   let canvasContainer = document.getElementById('canvas-container');
+  let canvasEmptyWrapper = document.getElementById('canvas-empty-wrapper');
   let canvasPlaceholder = document.getElementById('canvas-placeholder');
   let btnZoomIn = document.getElementById('btn-zoom-in');
   let btnZoomOut = document.getElementById('btn-zoom-out');
 
   if (hasImage) {
     if (canvasContainer) canvasContainer.classList.remove('hidden');
+    if (canvasEmptyWrapper) canvasEmptyWrapper.classList.add('hidden');
     if (canvasPlaceholder) canvasPlaceholder.classList.add('hidden');
     if (btnZoomIn) btnZoomIn.removeAttribute('disabled');
     if (btnZoomOut) btnZoomOut.removeAttribute('disabled');
@@ -2281,9 +2338,13 @@ function updateStepCardsState(hasImage) {
     requestAnimationFrame(() => windowResized());
   } else {
     if (canvasContainer) canvasContainer.classList.add('hidden');
+    if (canvasEmptyWrapper) canvasEmptyWrapper.classList.remove('hidden');
     if (canvasPlaceholder) canvasPlaceholder.classList.remove('hidden');
     if (btnZoomIn) btnZoomIn.setAttribute('disabled', 'true');
     if (btnZoomOut) btnZoomOut.setAttribute('disabled', 'true');
+    if (typeof setPaintMode === 'function') setPaintMode(false);
+    let floatPill = document.getElementById('float-warning-pill');
+    if (floatPill) floatPill.classList.add('hidden');
 
     if (cardUpload) cardUpload.classList.remove('has-image');
     if (cardDimensions) cardDimensions.classList.add('disabled');
@@ -2972,3 +3033,544 @@ function deleteImageFromDB(callback) {
     };
   });
 }
+
+// ==========================================================================
+// PHASE 1 MAKER & FRICTION FEATURES
+// (Custom Gauge, Fair Isle Floats, Stitch Painting, Rotate 90°, Sample, Paste, Hub Sync)
+// ==========================================================================
+let paintModeActive = false;
+let paintBrushRgb = [0, 0, 0];
+let paintBasePixels = null;
+let paintUndoStack = [];
+let paintRedoStack = [];
+let paintIsDragging = false;
+let paintStrokeBefore = null;
+let paintStrokeDirty = false;
+let cachedFloatRuns = [];
+let cachedMaxFloat = 0;
+
+function getStitchAspectRatio() {
+  const sel = document.getElementById('stitch-aspect-select');
+  if (!sel) return 1.0;
+  if (sel.value === 'custom') {
+    const stsEl = document.getElementById('custom-gauge-sts');
+    const rowsEl = document.getElementById('custom-gauge-rows');
+    const sts = Math.max(1, parseFloat(stsEl ? stsEl.value : 24) || 24);
+    const rows = Math.max(1, parseFloat(rowsEl ? rowsEl.value : 32) || 32);
+    return Math.max(0.4, Math.min(3.0, rows / sts));
+  }
+  const parsed = parseFloat(sel.value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1.0;
+}
+window.getStitchAspectRatio = getStitchAspectRatio;
+
+function syncCustomGaugeVisibility() {
+  const sel = document.getElementById('stitch-aspect-select');
+  const box = document.getElementById('custom-gauge-inputs');
+  if (box && sel) {
+    box.classList.toggle('hidden', sel.value !== 'custom');
+  }
+}
+
+function getMaxFloatThreshold() {
+  const el = document.getElementById('max-float-input');
+  const val = parseInt(el ? el.value : 5, 10);
+  return Number.isFinite(val) ? Math.max(2, Math.min(20, val)) : 5;
+}
+
+function analyzeLongFloats() {
+  cachedFloatRuns = [];
+  cachedMaxFloat = 0;
+  if (!processedImg) return;
+  processedImg.loadPixels();
+  const w = processedImg.width;
+  const h = processedImg.height;
+  const px = processedImg.pixels;
+  const limit = getMaxFloatThreshold();
+
+  for (let y = 0; y < h; y++) {
+    let runStart = 0;
+    let prevKey = -1;
+    for (let x = 0; x <= w; x++) {
+      let key = -2;
+      if (x < w) {
+        const idx = (x + y * w) * 4;
+        key = (px[idx] << 16) | (px[idx + 1] << 8) | px[idx + 2];
+      }
+      if (key !== prevKey) {
+        if (x > runStart && prevKey >= 0) {
+          const runLen = x - runStart;
+          if (runLen > cachedMaxFloat) cachedMaxFloat = runLen;
+          if (runLen > limit) {
+            cachedFloatRuns.push({ y, x0: runStart, len: runLen });
+          }
+        }
+        runStart = x;
+        prevKey = key;
+      }
+    }
+  }
+  updateFloatWarningBadge();
+}
+
+function updateFloatWarningBadge() {
+  const pill = document.getElementById('float-warning-pill');
+  const chk = document.getElementById('floats-checkbox');
+  if (!pill) return;
+  if (!processedImg || !chk || !chk.checked) {
+    pill.classList.add('hidden');
+    return;
+  }
+  const limit = getMaxFloatThreshold();
+  const hasLong = cachedFloatRuns.length > 0;
+  pill.classList.remove('hidden');
+  pill.classList.toggle('has-warning', hasLong);
+  if (hasLong) {
+    pill.textContent = currentLanguage === 'pl'
+      ? `Nitki >${limit}: ${cachedFloatRuns.length} (maks. ${cachedMaxFloat})`
+      : `Floats >${limit}: ${cachedFloatRuns.length} (max ${cachedMaxFloat})`;
+  } else {
+    pill.textContent = currentLanguage === 'pl'
+      ? `Nitki OK (≤${limit})`
+      : `Floats OK (≤${limit})`;
+  }
+}
+
+function drawFloatWarnings(params) {
+  const chk = document.getElementById('floats-checkbox');
+  if (!chk || !chk.checked || !params || cachedFloatRuns.length === 0) return;
+  push();
+  noStroke();
+  for (let i = 0; i < cachedFloatRuns.length; i++) {
+    const run = cachedFloatRuns[i];
+    const rx = params.offsetX + run.x0 * params.cellSizeX;
+    const ry = params.offsetY + run.y * params.cellSizeY;
+    const rw = run.len * params.cellSizeX;
+    const rh = params.cellSizeY;
+    fill(239, 68, 68, 95);
+    rect(rx, ry, rw, rh);
+    stroke(239, 68, 68, 220);
+    strokeWeight(Math.max(1, Math.min(2, rh * 0.2)));
+    line(rx + 1, ry + rh * 0.5, rx + rw - 1, ry + rh * 0.5);
+    noStroke();
+  }
+  pop();
+}
+
+function rgbToHexStr(r, g, b) {
+  return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function hexStrToRgb(hex) {
+  const clean = (hex || '#000000').replace('#', '');
+  const n = parseInt(clean, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function extractChartPaletteColors(maxColors = 16) {
+  const counts = new Map();
+  if (processedImg) {
+    processedImg.loadPixels();
+    const px = processedImg.pixels;
+    for (let i = 0; i < px.length; i += 4) {
+      const hex = rgbToHexStr(px[i], px[i + 1], px[i + 2]);
+      counts.set(hex, (counts.get(hex) || 0) + 1);
+    }
+  }
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxColors)
+    .map(([hex]) => hex);
+  if (sorted.length === 0) return ['#000000', '#FFFFFF'];
+  return sorted;
+}
+
+function refreshPaintSwatches() {
+  const container = document.getElementById('paint-swatches');
+  if (!container) return;
+  const colors = extractChartPaletteColors(14);
+  const activeHex = rgbToHexStr(paintBrushRgb[0], paintBrushRgb[1], paintBrushRgb[2]);
+  if (!colors.includes(activeHex)) {
+    paintBrushRgb = hexStrToRgb(colors[0]);
+  }
+  const currentHex = rgbToHexStr(paintBrushRgb[0], paintBrushRgb[1], paintBrushRgb[2]);
+
+  container.innerHTML = colors.map(hex => {
+    const active = hex === currentHex;
+    return `<button type="button" class="paint-swatch-btn ${active ? 'active' : ''}" data-hex="${hex}" title="${hex}" aria-label="${hex}" style="background:${hex};"></button>`;
+  }).join('');
+
+  container.querySelectorAll('.paint-swatch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const hex = btn.getAttribute('data-hex');
+      if (!hex) return;
+      paintBrushRgb = hexStrToRgb(hex);
+      container.querySelectorAll('.paint-swatch-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+}
+
+function updatePaintHistoryButtons() {
+  const btnUndo = document.getElementById('btn-paint-undo');
+  const btnRedo = document.getElementById('btn-paint-redo');
+  const btnReset = document.getElementById('btn-paint-reset');
+  if (btnUndo) btnUndo.disabled = paintUndoStack.length === 0;
+  if (btnRedo) btnRedo.disabled = paintRedoStack.length === 0;
+  if (btnReset) btnReset.disabled = paintUndoStack.length === 0;
+}
+
+function snapshotProcessedPixels() {
+  if (!processedImg) return null;
+  processedImg.loadPixels();
+  return new Uint8ClampedArray(processedImg.pixels);
+}
+
+function restoreProcessedPixels(buf) {
+  if (!processedImg || !buf) return;
+  processedImg.loadPixels();
+  processedImg.pixels.set(buf);
+  processedImg.updatePixels();
+  analyzeLongFloats();
+  updateLegend();
+  generateWrittenInstructions();
+  loop();
+}
+
+function setPaintMode(active) {
+  paintModeActive = Boolean(active && processedImg);
+  const bar = document.getElementById('paint-mode-bar');
+  const btn = document.getElementById('btn-paint-mode');
+  const container = document.getElementById('canvas-container');
+  if (bar) bar.classList.toggle('hidden', !paintModeActive);
+  if (btn) btn.classList.toggle('active', paintModeActive);
+  if (container) container.classList.toggle('paint-cursor', paintModeActive);
+
+  if (paintModeActive) {
+    // Ensure chart view is active while painting
+    viewMode = 'chart';
+    const btnChart = document.getElementById('btn-tab-chart');
+    const btnOrig = document.getElementById('btn-tab-original');
+    if (btnChart) btnChart.classList.add('active');
+    if (btnOrig) btnOrig.classList.remove('active');
+    refreshPaintSwatches();
+    updatePaintHistoryButtons();
+    loop();
+  }
+}
+
+function onChartGeneratedForMakerTools() {
+  paintBasePixels = snapshotProcessedPixels();
+  paintUndoStack = [];
+  paintRedoStack = [];
+  updatePaintHistoryButtons();
+  refreshPaintSwatches();
+  analyzeLongFloats();
+}
+
+function paintAtClientPos(clientX, clientY) {
+  if (!paintModeActive || !processedImg || viewMode !== 'chart') return;
+  const cnvEl = document.querySelector('#canvas-container canvas');
+  if (!cnvEl) return;
+  const rect = cnvEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+
+  const canvasX = ((clientX - rect.left) / rect.width) * width;
+  const canvasY = ((clientY - rect.top) / rect.height) * height;
+  const params = getGridParams();
+  if (!params) return;
+
+  const gx = Math.floor((canvasX - params.offsetX) / params.cellSizeX);
+  const gy = Math.floor((canvasY - params.offsetY) / params.cellSizeY);
+  if (gx < 0 || gy < 0 || gx >= processedImg.width || gy >= processedImg.height) return;
+
+  processedImg.loadPixels();
+  const idx = (gx + gy * processedImg.width) * 4;
+  if (
+    processedImg.pixels[idx] === paintBrushRgb[0] &&
+    processedImg.pixels[idx + 1] === paintBrushRgb[1] &&
+    processedImg.pixels[idx + 2] === paintBrushRgb[2]
+  ) {
+    return;
+  }
+
+  processedImg.pixels[idx] = paintBrushRgb[0];
+  processedImg.pixels[idx + 1] = paintBrushRgb[1];
+  processedImg.pixels[idx + 2] = paintBrushRgb[2];
+  processedImg.pixels[idx + 3] = 255;
+  processedImg.updatePixels();
+  paintStrokeDirty = true;
+  analyzeLongFloats();
+  loop();
+}
+
+function finishPaintStroke() {
+  if (!paintIsDragging) return;
+  paintIsDragging = false;
+  if (paintStrokeDirty && paintStrokeBefore) {
+    paintUndoStack.push(paintStrokeBefore);
+    if (paintUndoStack.length > 40) paintUndoStack.shift();
+    paintRedoStack = [];
+    updatePaintHistoryButtons();
+    updateLegend();
+    generateWrittenInstructions();
+  }
+  paintStrokeBefore = null;
+  paintStrokeDirty = false;
+}
+
+function undoPaintEdit() {
+  if (paintUndoStack.length === 0 || !processedImg) return;
+  paintRedoStack.push(snapshotProcessedPixels());
+  restoreProcessedPixels(paintUndoStack.pop());
+  updatePaintHistoryButtons();
+}
+
+function redoPaintEdit() {
+  if (paintRedoStack.length === 0 || !processedImg) return;
+  paintUndoStack.push(snapshotProcessedPixels());
+  restoreProcessedPixels(paintRedoStack.pop());
+  updatePaintHistoryButtons();
+}
+
+function resetPaintEdits() {
+  if (!paintBasePixels || !processedImg) return;
+  paintUndoStack = [];
+  paintRedoStack = [];
+  restoreProcessedPixels(new Uint8ClampedArray(paintBasePixels));
+  updatePaintHistoryButtons();
+  if (typeof showToast === 'function') {
+    showToast(currentLanguage === 'pl' ? 'Przywrócono wygenerowany schemat' : 'Reverted manual stitch edits', 'info');
+  }
+}
+
+function rotateLoadedImage90() {
+  if (!img) return;
+  const srcCanvas = img.canvas || img.elt;
+  if (!srcCanvas) return;
+  const rotCanvas = document.createElement('canvas');
+  rotCanvas.width = img.height;
+  rotCanvas.height = img.width;
+  const ctx = rotCanvas.getContext('2d');
+  ctx.translate(rotCanvas.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(srcCanvas, 0, 0);
+
+  const curFilename = (document.getElementById('status-filename') && document.getElementById('status-filename').textContent) || 'rotated.png';
+  rotCanvas.toBlob((blob) => {
+    if (!blob) return;
+    blob.name = curFilename;
+    executeUpload(blob);
+    if (typeof showToast === 'function') {
+      showToast(currentLanguage === 'pl' ? 'Obrócono obraz o 90°' : 'Rotated image 90°', 'info');
+    }
+  }, 'image/png');
+}
+
+function loadSampleMotif() {
+  // Generate a crisp built-in Nordic star / botanical colorwork motif on the fly
+  const c = document.createElement('canvas');
+  c.width = 240;
+  c.height = 240;
+  const ctx = c.getContext('2d');
+
+  // Deep indigo background
+  ctx.fillStyle = '#1f2a44';
+  ctx.fillRect(0, 0, 240, 240);
+
+  // Subtle cream border frame
+  ctx.strokeStyle = '#f7efe3';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, 204, 204);
+
+  // Rose-blossom outer diamond
+  ctx.fillStyle = '#d9487b';
+  ctx.beginPath();
+  ctx.moveTo(120, 34);
+  ctx.lineTo(206, 120);
+  ctx.lineTo(120, 206);
+  ctx.lineTo(34, 120);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm cream 8-point Nordic star
+  ctx.fillStyle = '#fdf8f0';
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const angle = (i * Math.PI) / 8 - Math.PI / 2;
+    const rad = i % 2 === 0 ? 74 : 28;
+    const x = 120 + Math.cos(angle) * rad;
+    const y = 120 + Math.sin(angle) * rad;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Center jewel
+  ctx.fillStyle = '#1f2a44';
+  ctx.beginPath();
+  ctx.arc(120, 120, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  c.toBlob((blob) => {
+    if (!blob) return;
+    blob.name = 'nordic-star-sample.png';
+    if (widthSlider && widthInputVal) {
+      widthSlider.value = 64;
+      widthInputVal.value = 64;
+    }
+    executeUpload(blob);
+  }, 'image/png');
+}
+
+function initPhase1MakerFeatures() {
+  // 1. Custom swatch gauge inputs
+  syncCustomGaugeVisibility();
+  ['custom-gauge-sts', 'custom-gauge-rows'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => {
+        if (processedImg) loop();
+      });
+    }
+  });
+
+  // 2. Fair Isle floats toggle & max float input
+  const floatsChk = document.getElementById('floats-checkbox');
+  if (floatsChk) {
+    floatsChk.addEventListener('change', () => {
+      analyzeLongFloats();
+      loop();
+    });
+  }
+  const maxFloatInput = document.getElementById('max-float-input');
+  if (maxFloatInput) {
+    maxFloatInput.addEventListener('input', () => {
+      analyzeLongFloats();
+      loop();
+    });
+  }
+
+  // 3. Rotate 90° & Try-a-Sample buttons
+  const btnRotate = document.getElementById('btn-rotate-image');
+  if (btnRotate) btnRotate.addEventListener('click', rotateLoadedImage90);
+
+  const btnSample = document.getElementById('btn-try-sample');
+  if (btnSample) btnSample.addEventListener('click', loadSampleMotif);
+
+  // 4. Clipboard paste (Ctrl+V / Cmd+V)
+  window.addEventListener('paste', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.startsWith('image/')) {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          processUploadedFile(file);
+          if (typeof showToast === 'function') {
+            showToast(currentLanguage === 'pl' ? 'Wklejono obraz ze schowka' : 'Pasted image from clipboard', 'success');
+          }
+          return;
+        }
+      }
+    }
+  });
+
+  // 5. Stitch Painting Mode controls & canvas listeners
+  const btnPaint = document.getElementById('btn-paint-mode');
+  if (btnPaint) {
+    btnPaint.addEventListener('click', () => setPaintMode(!paintModeActive));
+  }
+  const btnPaintDone = document.getElementById('btn-paint-done');
+  if (btnPaintDone) btnPaintDone.addEventListener('click', () => setPaintMode(false));
+
+  const btnPaintUndo = document.getElementById('btn-paint-undo');
+  if (btnPaintUndo) btnPaintUndo.addEventListener('click', undoPaintEdit);
+
+  const btnPaintRedo = document.getElementById('btn-paint-redo');
+  if (btnPaintRedo) btnPaintRedo.addEventListener('click', redoPaintEdit);
+
+  const btnPaintReset = document.getElementById('btn-paint-reset');
+  if (btnPaintReset) btnPaintReset.addEventListener('click', resetPaintEdits);
+
+  const canvasContainer = document.getElementById('canvas-container');
+  if (canvasContainer) {
+    canvasContainer.addEventListener('mousedown', (e) => {
+      if (!paintModeActive || e.button !== 0) return;
+      paintIsDragging = true;
+      paintStrokeBefore = snapshotProcessedPixels();
+      paintStrokeDirty = false;
+      paintAtClientPos(e.clientX, e.clientY);
+    });
+    canvasContainer.addEventListener('mousemove', (e) => {
+      if (!paintIsDragging) return;
+      paintAtClientPos(e.clientX, e.clientY);
+    });
+    canvasContainer.addEventListener('touchstart', (e) => {
+      if (!paintModeActive || !e.touches || !e.touches[0]) return;
+      e.preventDefault();
+      paintIsDragging = true;
+      paintStrokeBefore = snapshotProcessedPixels();
+      paintStrokeDirty = false;
+      paintAtClientPos(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    canvasContainer.addEventListener('touchmove', (e) => {
+      if (!paintIsDragging || !e.touches || !e.touches[0]) return;
+      e.preventDefault();
+      paintAtClientPos(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+  }
+  window.addEventListener('mouseup', finishPaintStroke);
+  window.addEventListener('touchend', finishPaintStroke);
+
+  window.addEventListener('keydown', (e) => {
+    if (!paintModeActive) return;
+    const isMod = e.ctrlKey || e.metaKey;
+    if (isMod && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redoPaintEdit();
+      else undoPaintEdit();
+    } else if (isMod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redoPaintEdit();
+    }
+  });
+
+  // 6. Hub postMessage listeners (language sync + cross-tool image handoff)
+  window.addEventListener('message', (event) => {
+    if (!event.data || typeof event.data !== 'object') return;
+    if (event.data.type === 'lang-change' && (event.data.lang === 'en' || event.data.lang === 'pl')) {
+      if (event.data.lang !== currentLanguage && typeof window.syncAndSetLanguage === 'function') {
+        window.syncAndSetLanguage(event.data.lang, false);
+      }
+    } else if (event.data.type === 'load-external-image' && event.data.dataUrl) {
+      try {
+        const blob = dataURLtoBlob(event.data.dataUrl);
+        blob.name = event.data.filename || 'handoff-pattern.png';
+        if (event.data.preferOriginal && colorModeSelect) {
+          colorModeSelect.value = 'Original Colors';
+          toggleConditionalFields();
+          renderAlgorithmList();
+        }
+        if (event.data.cols && widthSlider && widthInputVal) {
+          const targetW = Math.max(10, Math.min(300, parseInt(event.data.cols, 10) || 60));
+          widthSlider.value = targetW;
+          widthInputVal.value = targetW;
+        }
+        executeUpload(blob);
+        if (typeof showToast === 'function') {
+          showToast(
+            currentLanguage === 'pl' ? 'Wczytano wzór z innego narzędzia' : 'Loaded pattern from studio tool',
+            'success'
+          );
+        }
+      } catch (err) {
+        console.error('External image handoff error:', err);
+      }
+    }
+  });
+}
+

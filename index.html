@@ -56,7 +56,7 @@
 
   <!-- Shared Neo-CLI Tokens & App Stylesheet -->
   <link rel="stylesheet" href="tokens.css?v=3">
-  <link rel="stylesheet" href="style.css?v=3.0.0">
+  <link rel="stylesheet" href="style.css?v=3.1.0">
 
   <!-- jsPDF Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -65,11 +65,11 @@
   <script src="https://cdn.jsdelivr.net/npm/heic-to@1.5.2/dist/iife/heic-to.js"></script>
 
   <!-- App Logic -->
-  <script src="constants.js?v=3.0.0" defer></script>
+  <script src="constants.js?v=3.1.0" defer></script>
   <script src="color-utils.js" defer></script>
   <script src="filters.js" defer></script>
-  <script src="exporters.js?v=2.0.1" defer></script>
-  <script src="sketch.js?v=3.0.0" defer></script>
+  <script src="exporters.js?v=3.1.0" defer></script>
+  <script src="sketch.js?v=3.1.0" defer></script>
   <script src="app.js?v=2.0.0"></script>
 </head>
 
@@ -148,6 +148,9 @@
                 </div>
               </div>
               <div class="status-actions">
+                <button type="button" class="icon-btn" id="btn-rotate-image" title="Rotate 90° clockwise" aria-label="Rotate 90 degrees clockwise">
+                  <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
                 <button type="button" class="btn btn-secondary btn-xs" id="btn-change-file" title="Change photo">Change</button>
                 <button type="button" class="icon-btn btn-remove-file" id="btn-remove-file" title="Remove photo" aria-label="Remove photo">
                   <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -178,7 +181,18 @@
                   <option value="1.333">Standard Knit (4:3)</option>
                   <option value="1.25">Sock Knit (5:4)</option>
                   <option value="1.2">Fine Knit (6:5)</option>
+                  <option value="custom">Custom swatch gauge...</option>
                 </select>
+              </div>
+              <div class="custom-gauge-row hidden" id="custom-gauge-inputs">
+                <div class="custom-gauge-field">
+                  <label for="custom-gauge-sts" id="custom-gauge-sts-label">Sts / 10cm</label>
+                  <input type="number" id="custom-gauge-sts" value="24" min="4" max="100" step="0.5">
+                </div>
+                <div class="custom-gauge-field">
+                  <label for="custom-gauge-rows" id="custom-gauge-rows-label">Rows / 10cm</label>
+                  <input type="number" id="custom-gauge-rows" value="32" min="4" max="150" step="0.5">
+                </div>
               </div>
             </div>
           </section>
@@ -529,6 +543,14 @@
                 </div>
               </div>
 
+              <!-- Max Float Length Threshold (for Fair Isle Float overlay) -->
+              <div class="control-group" title="Maximum consecutive stitches of one color before highlighting a Fair Isle float warning.">
+                <div class="label-row">
+                  <label for="max-float-input" id="max-float-label">Max Float (sts)</label>
+                  <input type="number" id="max-float-input" value="5" min="2" max="20">
+                </div>
+              </div>
+
               <!-- Color Distance Metric Selector (shown when palette matching is active) -->
               <div class="control-group" id="color-distance-metric-container" style="display: none;" title="Perceptual CIEDE2000 matches human vision; RGB is faster.">
                 <label for="color-distance-select" id="color-distance-label">Color Matching Metric</label>
@@ -568,6 +590,11 @@
                 </div>
               </div>
               <div class="toggle-group-vertical">
+                <label class="grid-checkbox-switch" title="Flips exported 1-to-1 PNG horizontally for Brother KH-930 / machine knitting (purl side faces knitter).">
+                  <input type="checkbox" id="export-mirror-kh930">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="export-mirror-label">Mirror PNG (KH-930)</span>
+                </label>
                 <label class="grid-checkbox-switch">
                   <input type="checkbox" id="pdf-include-yarn" checked>
                   <span class="switch-slider"></span>
@@ -638,6 +665,7 @@
                 <button id="btn-tab-original" class="tab-btn" type="button">Original</button>
               </div>
               <div class="chart-info-tag" id="chart-info-tag">No active chart</div>
+              <span class="float-warning-pill hidden" id="float-warning-pill" title="Longest horizontal float in chart"></span>
             </div>
 
             <div class="preview-toolbar">
@@ -652,7 +680,17 @@
                   <span class="switch-slider"></span>
                   <span class="switch-label" id="show-symbols-label">Symbols</span>
                 </label>
+                <label class="grid-checkbox-switch compact-switch" title="Highlight Fair Isle floats longer than the max float threshold">
+                  <input type="checkbox" id="floats-checkbox">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="show-floats-label">Floats</span>
+                </label>
               </div>
+
+              <button type="button" id="btn-paint-mode" class="btn btn-secondary btn-xs" title="Click or drag stitches to edit pixels by hand">
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                <span id="btn-paint-label">Paint</span>
+              </button>
 
               <div class="zoom-controls">
                 <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out" type="button" disabled>&minus;</button>
@@ -662,14 +700,43 @@
             </div>
           </div>
 
+          <!-- Inline Stitch Paint Mode Bar (visible only while painting) -->
+          <div class="paint-mode-bar hidden" id="paint-mode-bar">
+            <div class="paint-bar-left">
+              <span class="paint-bar-label" id="paint-brush-label">Brush:</span>
+              <div class="paint-swatches" id="paint-swatches" role="radiogroup" aria-label="Brush color"></div>
+            </div>
+            <div class="paint-bar-actions">
+              <button type="button" id="btn-paint-undo" class="btn btn-secondary btn-xs" title="Undo (Ctrl+Z)" disabled>
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                <span id="btn-paint-undo-label">Undo</span>
+              </button>
+              <button type="button" id="btn-paint-redo" class="btn btn-secondary btn-xs" title="Redo (Ctrl+Shift+Z)" disabled>
+                <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                <span id="btn-paint-redo-label">Redo</span>
+              </button>
+              <button type="button" id="btn-paint-reset" class="btn btn-danger btn-xs" disabled>
+                <span id="btn-paint-reset-label">Reset Edits</span>
+              </button>
+              <button type="button" id="btn-paint-done" class="btn btn-primary btn-xs">
+                <span id="btn-paint-done-label">Done</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Fluid Canvas Drawing Board -->
           <div class="canvas-viewport" id="viewport-frame">
             <div id="canvas-container" class="hidden"></div>
-            <button type="button" class="canvas-placeholder clickable-placeholder" id="canvas-placeholder">
-              <svg class="sl-icon sl-icon-xl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span class="placeholder-primary" id="viewport-upload-primary">Drop a photo here or click to upload</span>
-              <span class="placeholder-secondary" id="viewport-upload-limits">JPG, PNG, WEBP, HEIC &middot; Runs locally in your browser</span>
-            </button>
+            <div class="empty-drop-wrapper" id="canvas-empty-wrapper">
+              <button type="button" class="canvas-placeholder clickable-placeholder" id="canvas-placeholder">
+                <svg class="sl-icon sl-icon-xl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span class="placeholder-primary" id="viewport-upload-primary">Drop, paste (Ctrl+V), or click to upload</span>
+                <span class="placeholder-secondary" id="viewport-upload-limits">JPG, PNG, WEBP, HEIC &middot; Runs locally in your browser</span>
+              </button>
+              <button type="button" class="sample-link-btn" id="btn-try-sample">
+                <span id="btn-try-sample-label">or try a sample motif</span>
+              </button>
+            </div>
 
             <!-- Loading Overlay -->
             <div id="loading-overlay" class="loading-overlay" style="display: none;">
