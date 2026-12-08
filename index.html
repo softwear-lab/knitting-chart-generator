@@ -56,7 +56,7 @@
 
   <!-- Shared Neo-CLI Tokens & App Stylesheet -->
   <link rel="stylesheet" href="tokens.css?v=3">
-  <link rel="stylesheet" href="style.css?v=3.1.0">
+  <link rel="stylesheet" href="style.css?v=3.2.0">
 
   <!-- jsPDF Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -65,11 +65,11 @@
   <script src="https://cdn.jsdelivr.net/npm/heic-to@1.5.2/dist/iife/heic-to.js"></script>
 
   <!-- App Logic -->
-  <script src="constants.js?v=3.1.0" defer></script>
+  <script src="constants.js?v=3.2.0" defer></script>
   <script src="color-utils.js" defer></script>
   <script src="filters.js" defer></script>
-  <script src="exporters.js?v=3.1.0" defer></script>
-  <script src="sketch.js?v=3.1.0" defer></script>
+  <script src="exporters.js?v=3.2.0" defer></script>
+  <script src="sketch.js?v=3.2.0" defer></script>
   <script src="app.js?v=2.0.0"></script>
 </head>
 
@@ -546,7 +546,10 @@
               <!-- Max Float Length Threshold (for Fair Isle Float overlay) -->
               <div class="control-group" title="Maximum consecutive stitches of one color before highlighting a Fair Isle float warning.">
                 <div class="label-row">
-                  <label for="max-float-input" id="max-float-label">Max Float (sts)</label>
+                  <span class="label-with-tip">
+                    <label for="max-float-input" id="max-float-label">Max Float (sts)</label>
+                    <span class="sl-tip" tabindex="0" data-tip-i18n="tip-max-float" data-tip="Consecutive stitches of one color before Fair Isle float warning highlights.">?</span>
+                  </span>
                   <input type="number" id="max-float-input" value="5" min="2" max="20">
                 </div>
               </div>
@@ -576,6 +579,37 @@
               <svg class="sl-icon sl-icon-sm summary-chevron" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
             </summary>
             <div class="export-options-body">
+              <div class="export-utility-row">
+                <button type="button" id="btn-export-bmp" class="btn btn-secondary btn-xs" disabled title="True 1-bit Windows BMP for Brother KH-930 / img2track / AYAB (auto-binarizes >2 colors)">
+                  <span id="btn-export-bmp-label">1-bit BMP</span>
+                </button>
+                <button type="button" id="btn-export-svg" class="btn btn-secondary btn-xs" disabled title="Scalable numbered vector knitting chart SVG">
+                  <span id="btn-export-svg-label">Chart SVG</span>
+                </button>
+                <button type="button" id="btn-copy-png" class="btn btn-secondary btn-xs" disabled title="Copy 1-to-1 PNG image to clipboard">
+                  <span id="btn-copy-png-label">Copy PNG</span>
+                </button>
+              </div>
+              <div class="toggle-group-vertical">
+                <label class="grid-checkbox-switch" title="Flips exported 1-to-1 PNG &amp; 1-bit BMP horizontally for Brother KH-930 / machine knitting (purl side faces knitter).">
+                  <input type="checkbox" id="export-mirror-kh930">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label label-with-tip">
+                    <span id="export-mirror-label">Mirror PNG/BMP (KH-930)</span>
+                    <span class="sl-tip" tabindex="0" data-tip-i18n="tip-mirror-kh930" data-tip="Flips 1:1 PNG & 1-bit BMP horizontally so motifs face right on single-bed Brother machines. PDF/SVG stay right-side-up.">?</span>
+                  </span>
+                </label>
+                <label class="grid-checkbox-switch">
+                  <input type="checkbox" id="pdf-include-yarn" checked>
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="pdf-include-yarn-label">Include Yarn Usage</span>
+                </label>
+                <label class="grid-checkbox-switch">
+                  <input type="checkbox" id="pdf-include-instructions">
+                  <span class="switch-slider"></span>
+                  <span class="switch-label" id="pdf-include-instructions-label">Include Written Instructions</span>
+                </label>
+              </div>
               <div class="control-group">
                 <label for="pdf-pattern-title" id="pdf-pattern-title-label">PDF Title</label>
                 <input type="text" id="pdf-pattern-title" class="text-input" value="My Knitting Project" placeholder="Enter title for PDF...">
@@ -588,23 +622,6 @@
                     <option value="circular">Circular (In the Round)</option>
                   </select>
                 </div>
-              </div>
-              <div class="toggle-group-vertical">
-                <label class="grid-checkbox-switch" title="Flips exported 1-to-1 PNG horizontally for Brother KH-930 / machine knitting (purl side faces knitter).">
-                  <input type="checkbox" id="export-mirror-kh930">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="export-mirror-label">Mirror PNG (KH-930)</span>
-                </label>
-                <label class="grid-checkbox-switch">
-                  <input type="checkbox" id="pdf-include-yarn" checked>
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="pdf-include-yarn-label">Include Yarn Usage</span>
-                </label>
-                <label class="grid-checkbox-switch">
-                  <input type="checkbox" id="pdf-include-instructions">
-                  <span class="switch-slider"></span>
-                  <span class="switch-label" id="pdf-include-instructions-label">Include Written Instructions</span>
-                </label>
               </div>
               <button type="button" id="btn-reset" class="btn btn-secondary btn-xs btn-full" title="Reset settings and clear image">
                 <svg class="sl-icon sl-icon-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -806,41 +823,81 @@
     </div>
   </div>
 
-  <!-- Bilingual Help Modal -->
+  <!-- 2-Tab Bilingual Help & Shortcuts Modal -->
   <div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal-content">
-      <button class="icon-btn modal-close" id="btn-close-modal" type="button" aria-label="Close modal">
-        <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-      <h2 id="help-modal-title">How to Use Knitting Chart Generator</h2>
-      <div class="modal-body" id="help-modal-body">
+      <div class="modal-header-row">
+        <h2 id="help-modal-title">How to Use Knitting Chart Generator</h2>
+        <button class="icon-btn modal-close" id="btn-close-modal" type="button" aria-label="Close modal">
+          <svg class="sl-icon sl-icon-md" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="help-tabs" role="tablist">
+        <button type="button" class="help-tab-btn active" data-help-tab="guide" role="tab" aria-selected="true" id="help-tab-guide">Guide</button>
+        <button type="button" class="help-tab-btn" data-help-tab="tips" role="tab" aria-selected="false" id="help-tab-tips">Shortcuts &amp; Tips</button>
+      </div>
+
+      <div class="modal-body help-panel" id="help-panel-guide">
         <div class="help-step">
           <span class="help-num">1</span>
           <div class="help-text">
             <h3 id="help-step-1-title">Import Photo</h3>
-            <p id="help-step-1-desc">Drag &amp; drop or click to upload a JPG, PNG, WEBP, or HEIC image. Your image stays in your browser.</p>
+            <p id="help-step-1-desc">Drag &amp; drop, paste (Ctrl+V), or click to upload a JPG, PNG, WEBP, or HEIC image — or click "Try a sample motif". Use Rotate 90° if sideways.</p>
           </div>
         </div>
         <div class="help-step">
           <span class="help-num">2</span>
           <div class="help-text">
             <h3 id="help-step-2-title">Size &amp; Gauge</h3>
-            <p id="help-step-2-desc">Set target stitch width and real stitch aspect ratio (e.g. 4:3 for stockinette).</p>
+            <p id="help-step-2-desc">Set target stitch width and real stitch aspect ratio — or enter your exact swatch gauge (sts &amp; rows per 10cm).</p>
           </div>
         </div>
         <div class="help-step">
           <span class="help-num">3</span>
           <div class="help-text">
             <h3 id="help-step-3-title">Style, Colors &amp; Fine-Tune</h3>
-            <p id="help-step-3-desc">Pick one of the 6 quick presets or expand More algorithms (46). Open Fine-Tune for brightness, contrast, stray-stitch cleanup, Fair Isle row limits, and smoothing filters.</p>
+            <p id="help-step-3-desc">Pick one of the 6 quick presets or expand More algorithms (46). Open Fine-Tune for brightness, contrast, stray-stitch cleanup, Fair Isle row limits, float threshold, and smoothing filters.</p>
           </div>
         </div>
         <div class="help-step">
           <span class="help-num">4</span>
           <div class="help-text">
-            <h3 id="help-step-4-title">Inspect &amp; Export</h3>
-            <p id="help-step-4-desc">Toggle Outlines and Symbols on the preview bar, expand the bottom dock for yarn estimates or row-by-row instructions, and export as PNG, PDF, or XLS from the footer.</p>
+            <h3 id="help-step-4-title">Paint, Inspect &amp; Export</h3>
+            <p id="help-step-4-desc">Toggle Outlines, Symbols, or Floats (&gt;5 sts), click Paint to edit individual stitches (Ctrl+Z / Ctrl+Shift+Z), and export as PNG, PDF, XLS, true 1-bit BMP (KH-930/AYAB), numbered Chart SVG, or Copy PNG.</p>
           </div>
+        </div>
+      </div>
+
+      <div class="modal-body help-panel hidden" id="help-panel-tips">
+        <div class="help-section">
+          <h3 id="help-shortcuts-heading">Keyboard Shortcuts</h3>
+          <table class="shortcut-table">
+            <tbody>
+              <tr><td><kbd>Ctrl+V</kbd></td><td id="sc-paste">Paste an image directly from clipboard</td></tr>
+              <tr><td><kbd>Ctrl+Z</kbd></td><td id="sc-undo">Undo stitch edit in Paint Mode</td></tr>
+              <tr><td><kbd>Ctrl+Shift+Z</kbd></td><td id="sc-redo">Redo stitch edit in Paint Mode</td></tr>
+              <tr><td><kbd>?</kbd></td><td id="sc-help">Open or close this Help modal</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td id="sc-esc">Close Help modal or mobile drawer</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="help-section">
+          <h3 id="help-machine-heading">Brother KH-930 / KR-850 &amp; AYAB Tips</h3>
+          <ul class="help-list">
+            <li id="tip-machine-1"><strong>KH-930 Mirror:</strong> Enable Mirror PNG/BMP (KH-930) in Export options for asymmetrical motifs or text so the finished knit side matches your chart.</li>
+            <li id="tip-machine-2"><strong>True 1-bit BMP:</strong> Exports an uncompressed 1bpp Windows BMP accepted natively by img2track and AYAB. Charts with &gt;2 colors are automatically binarized by luminance.</li>
+            <li id="tip-machine-3"><strong>Fair Isle Floats:</strong> Enable the Floats switch to highlight horizontal runs longer than 5 stitches so you can tack floats or break them up in Paint Mode.</li>
+          </ul>
+        </div>
+
+        <div class="help-section">
+          <h3 id="help-faq-heading">Troubleshooting</h3>
+          <ul class="help-list">
+            <li id="faq-1"><strong>Too many tiny single-stitch specks:</strong> Expand Fine-Tune and enable Stray Stitch Cleanup or increase Anti-Confetti Smoothing.</li>
+            <li id="faq-2"><strong>Stretched proportions on knitted fabric:</strong> Switch Stitch Aspect Ratio from 1:1 to 4:3 or choose Custom swatch gauge and enter your blocked sts/rows per 10cm.</li>
+          </ul>
         </div>
       </div>
     </div>

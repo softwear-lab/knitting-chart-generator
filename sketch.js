@@ -1021,13 +1021,37 @@ function initHelpModal() {
     }, 220);
   };
 
+  helpModal.querySelectorAll('.help-tab-btn').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.getAttribute('data-help-tab');
+      helpModal.querySelectorAll('.help-tab-btn').forEach(b => {
+        const on = b === tabBtn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      helpModal.querySelectorAll('.help-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `help-panel-${target}`);
+      });
+    });
+  });
+
   triggers.forEach(btn => btn.addEventListener('click', openModal));
   closeBtn.addEventListener('click', closeModal);
   helpModal.addEventListener('click', (e) => {
     if (e.target === helpModal) closeModal();
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !helpModal.classList.contains('hidden')) closeModal();
+    if (e.key === 'Escape' && !helpModal.classList.contains('hidden')) {
+      closeModal();
+      return;
+    }
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === '?') {
+      e.preventDefault();
+      if (helpModal.classList.contains('hidden')) openModal();
+      else closeModal();
+    }
   });
 }
 
@@ -2137,6 +2161,10 @@ function generateChart() {
     if (btnDownload) btnDownload.removeAttribute('disabled');
     if (btnExportPDF) btnExportPDF.removeAttribute('disabled');
     if (btnExportXLS) btnExportXLS.removeAttribute('disabled');
+    ['btn-export-bmp', 'btn-export-svg', 'btn-copy-png'].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) b.removeAttribute('disabled');
+    });
     if (exportSelect) {
       exportSelect.removeAttribute('disabled');
       let wrapper = document.getElementById('export-select-wrapper');
@@ -2354,6 +2382,10 @@ function updateStepCardsState(hasImage) {
     if (btnDownload) btnDownload.setAttribute('disabled', 'true');
     if (btnExportPDF) btnExportPDF.setAttribute('disabled', 'true');
     if (btnExportXLS) btnExportXLS.setAttribute('disabled', 'true');
+    ['btn-export-bmp', 'btn-export-svg', 'btn-copy-png'].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) b.setAttribute('disabled', 'true');
+    });
     if (exportSelect) {
       exportSelect.setAttribute('disabled', 'true');
       let wrapper = document.getElementById('export-select-wrapper');
@@ -2868,7 +2900,7 @@ function setLanguage(lang) {
     
     // Translate standard DOM elements by ID
     for (let id in dict) {
-      if (id === 'selects' || id === 'algoParams' || id === 'alerts' || id === 'placeholders') continue;
+      if (id === 'selects' || id === 'algoParams' || id === 'alerts' || id === 'placeholders' || id === 'tips') continue;
       let el = document.getElementById(id);
       if (el) {
         // If it's a button or contains HTML we use innerHTML, otherwise textContent
@@ -2878,6 +2910,14 @@ function setLanguage(lang) {
           el.textContent = dict[id];
         }
       }
+    }
+
+    // Translate inline field tooltips
+    if (dict.tips) {
+      document.querySelectorAll('[data-tip-i18n]').forEach(el => {
+        const key = el.getAttribute('data-tip-i18n');
+        if (key && dict.tips[key]) el.setAttribute('data-tip', dict.tips[key]);
+      });
     }
     
     // Translate placeholders
@@ -3451,12 +3491,21 @@ function initPhase1MakerFeatures() {
     });
   }
 
-  // 3. Rotate 90° & Try-a-Sample buttons
+  // 3. Rotate 90° & Try-a-Sample buttons + extra machine/vector exporters
   const btnRotate = document.getElementById('btn-rotate-image');
   if (btnRotate) btnRotate.addEventListener('click', rotateLoadedImage90);
 
   const btnSample = document.getElementById('btn-try-sample');
   if (btnSample) btnSample.addEventListener('click', loadSampleMotif);
+
+  const btnBmp = document.getElementById('btn-export-bmp');
+  if (btnBmp && typeof export1BitBMP === 'function') btnBmp.addEventListener('click', export1BitBMP);
+
+  const btnSvg = document.getElementById('btn-export-svg');
+  if (btnSvg && typeof exportChartSVG === 'function') btnSvg.addEventListener('click', exportChartSVG);
+
+  const btnCopyPng = document.getElementById('btn-copy-png');
+  if (btnCopyPng && typeof copyChartPNG === 'function') btnCopyPng.addEventListener('click', copyChartPNG);
 
   // 4. Clipboard paste (Ctrl+V / Cmd+V)
   window.addEventListener('paste', (e) => {

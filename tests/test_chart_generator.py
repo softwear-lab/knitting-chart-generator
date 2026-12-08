@@ -43,7 +43,7 @@ def run_suite() -> int:
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
             page_errors = []
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
@@ -106,7 +106,6 @@ def run_suite() -> int:
             assert page.is_visible("#paint-mode-bar"), "Paint mode bar should appear"
             swatch_count = page.locator("#paint-swatches .paint-swatch-btn").count()
             assert swatch_count >= 2, f"Expected at least 2 paint swatches, got {swatch_count}"
-            # Select second swatch and paint on canvas
             page.locator("#paint-swatches .paint-swatch-btn").nth(1).click()
             canvas_box = page.locator("#canvas-container canvas").bounding_box()
             assert canvas_box and canvas_box["width"] > 20
@@ -125,15 +124,40 @@ def run_suite() -> int:
             assert not page.is_visible("#paint-mode-bar"), "Paint mode bar should hide on Done"
             print("[PASS] Manual Stitch Painting + Undo / Redo / Reset")
 
-            # 8. KH-930 Mirror PNG export option
+            # 8. 2-Tab Help Modal via '?' shortcut + tabs + Esc close
+            page.locator("body").click(position={"x": 10, "y": 10})
+            page.keyboard.press("?")
+            page.wait_for_timeout(150)
+            assert page.is_visible("#help-modal"), "'?' shortcut did not open Help modal"
+            page.click(".help-tab-btn[data-help-tab='tips']")
+            page.wait_for_timeout(100)
+            assert page.is_visible("#help-panel-tips"), "Shortcuts & Tips tab did not activate"
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(280)
+            assert not page.is_visible("#help-modal"), "Esc did not close Help modal"
+            print("[PASS] 2-Tab Help Modal (? shortcut, Shortcuts & Tips tab, Esc close)")
+
+            # 9. KH-930 Mirror + True 1-bit BMP (PIL verified) + Numbered Chart SVG
+            from PIL import Image
             page.click("#export-options-details > summary")
             page.wait_for_timeout(150)
             page.locator("label:has(#export-mirror-kh930)").click()
             page.wait_for_timeout(100)
             assert page.is_checked("#export-mirror-kh930"), "KH-930 mirror checkbox should toggle"
-            print("[PASS] KH-930 Horizontal Mirror export option")
 
-            # 9. EN / PL switch + Hub postMessage('lang-change') + load-external-image handoff
+            with page.expect_download() as dl_bmp:
+                page.click("#btn-export-bmp")
+            assert dl_bmp.value.suggested_filename.endswith("_kh930_mirror.bmp"), f"Unexpected BMP filename: {dl_bmp.value.suggested_filename}"
+            im_bmp = Image.open(dl_bmp.value.path())
+            assert im_bmp.format == "BMP" and im_bmp.mode == "1" and im_bmp.size == (64, 64), f"Unexpected BMP: {im_bmp.format} {im_bmp.mode} {im_bmp.size}"
+
+            with page.expect_download() as dl_svg:
+                page.click("#btn-export-svg")
+            svg_txt = Path(dl_svg.value.path()).read_text(encoding="utf-8")
+            assert svg_txt.startswith("<svg") and "</svg>" in svg_txt
+            print(f"[PASS] KH-930 Mirror + PIL-verified 1-bit BMP ({im_bmp.size}, mode={im_bmp.mode}) & Chart SVG")
+
+            # 10. EN / PL switch + Hub postMessage('lang-change') + load-external-image handoff
             page.evaluate("() => window.postMessage({ type: 'lang-change', lang: 'pl' }, '*')")
             page.wait_for_timeout(150)
             assert "rozmiar" in page.inner_text("#step-stitch-title").lower(), f"PL language sync did not update UI: {page.inner_text('#step-stitch-title')!r}"

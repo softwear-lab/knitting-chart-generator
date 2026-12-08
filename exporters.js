@@ -662,3 +662,214 @@ function exportXLS() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+// ==========================================================================
+// MACHINE KNITTING & VECTOR EXPORTERS (1-bit BMP, Numbered SVG, Copy PNG)
+// ==========================================================================
+
+function export1BitBMP() {
+  if (!processedImg) {
+    alert(APP_STRINGS.ALERT_NO_CHART);
+    return;
+  }
+  processedImg.loadPixels();
+  const w = processedImg.width;
+  const h = processedImg.height;
+  const px = processedImg.pixels;
+  const mirrorChk = document.getElementById('export-mirror-kh930');
+  const shouldMirror = Boolean(mirrorChk && mirrorChk.checked);
+
+  // Count distinct RGB colors and compute luminance range for smart 2-color / multi-color binarization
+  const uniq = new Set();
+  let minLum = 255;
+  let maxLum = 0;
+  const lums = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const idx = i * 4;
+    const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+    if (uniq.size <= 3) uniq.add((r << 16) | (g << 8) | b);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    lums[i] = lum;
+    if (lum < minLum) minLum = lum;
+    if (lum > maxLum) maxLum = lum;
+  }
+  const threshold = (minLum + maxLum) * 0.5;
+  const wasMultiColor = uniq.size > 2;
+
+  // Build uncompressed 1bpp Windows BMP (62-byte header + bottom-up 4-byte-aligned rows)
+  const rowStride = Math.ceil(w / 32) * 4;
+  const pixelBytes = rowStride * h;
+  const fileSize = 62 + pixelBytes;
+  const buf = new ArrayBuffer(fileSize);
+  const view = new DataView(buf);
+  const bytes = new Uint8Array(buf);
+
+  view.setUint8(0, 0x42); // 'B'
+  view.setUint8(1, 0x4D); // 'M'
+  view.setUint32(2, fileSize, true);
+  view.setUint32(6, 0, true);
+  view.setUint32(10, 62, true);
+
+  view.setUint32(14, 40, true);
+  view.setInt32(18, w, true);
+  view.setInt32(22, h, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 1, true);
+  view.setUint32(30, 0, true);
+  view.setUint32(34, pixelBytes, true);
+  view.setInt32(38, 2835, true);
+  view.setInt32(42, 2835, true);
+  view.setUint32(46, 2, true);
+  view.setUint32(50, 2, true);
+
+  // Palette: index 0 = Black, index 1 = White
+  bytes[54] = 0; bytes[55] = 0; bytes[56] = 0; bytes[57] = 0;
+  bytes[58] = 255; bytes[59] = 255; bytes[60] = 255; bytes[61] = 0;
+
+  for (let y = 0; y < h; y++) {
+    const srcY = h - 1 - y;
+    const rowOffset = 62 + y * rowStride;
+    for (let x = 0; x < w; x++) {
+      const srcX = shouldMirror ? (w - 1 - x) : x;
+      const lum = lums[srcY * w + srcX];
+      // Darker pixels -> palette index 0 (black), lighter pixels -> index 1 (white)
+      if (lum > threshold) {
+        bytes[rowOffset + (x >> 3)] |= (0x80 >> (x & 7));
+      }
+    }
+  }
+
+  const blob = new Blob([buf], { type: 'image/bmp' });
+  const suffix = shouldMirror ? '_kh930_mirror' : '_1bit';
+  const fn = `${APP_STRINGS.FILENAME}_${w}x${h}${suffix}.bmp`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = fn;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  if (typeof showToast === 'function') {
+    if (wasMultiColor) {
+      showToast(
+        currentLanguage === 'pl'
+          ? `Zapisano BMP 1-bit (${fn}) — skonwertowano >2 kolory wg jasności`
+          : `Exported 1-bit BMP (${fn}) — auto-converted >2 colors by luminance`,
+        'info'
+      );
+    } else {
+      showToast(
+        currentLanguage === 'pl' ? `Wyeksportowano BMP 1-bit (${fn})` : `Exported 1-bit BMP (${fn})`,
+        'success'
+      );
+    }
+  }
+}
+
+function exportChartSVG() {
+  if (!processedImg) {
+    alert(APP_STRINGS.ALERT_NO_CHART);
+    return;
+  }
+  processedImg.loadPixels();
+  const cols = processedImg.width;
+  const rows = processedImg.height;
+  const px = processedImg.pixels;
+  const aspect = typeof getStitchAspectRatio === 'function' ? getStitchAspectRatio() : 1.0;
+  const cellH = 14;
+  const cellW = Math.max(10, Math.round(cellH * aspect));
+  const ml = 36, mt = 14, mr = 14, mb = 28;
+  const svgW = ml + cols * cellW + mr;
+  const svgH = mt + rows * cellH + mb;
+
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">`,
+    `<rect width="100%" height="100%" fill="#ffffff"/>`
+  ];
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const idx = (x + y * cols) * 4;
+      const hex = '#' + [px[idx], px[idx + 1], px[idx + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      parts.push(`<rect x="${ml + x * cellW}" y="${mt + y * cellH}" width="${cellW}" height="${cellH}" fill="${hex}"/>`);
+    }
+  }
+
+  for (let x = 0; x <= cols; x++) {
+    const gx = ml + x * cellW;
+    const major = (x === 0 || x === cols || x % 10 === 0);
+    parts.push(`<line x1="${gx}" y1="${mt}" x2="${gx}" y2="${mt + rows * cellH}" stroke="${major ? '#d9487b' : '#b8b0b6'}" stroke-width="${major ? 1.4 : 0.65}"/>`);
+  }
+  for (let y = 0; y <= rows; y++) {
+    const gy = mt + y * cellH;
+    const knitRow = rows - y;
+    const major = (y === 0 || y === rows || knitRow % 10 === 0);
+    parts.push(`<line x1="${ml}" y1="${gy}" x2="${ml + cols * cellW}" y2="${gy}" stroke="${major ? '#d9487b' : '#b8b0b6'}" stroke-width="${major ? 1.4 : 0.65}"/>`);
+  }
+
+  for (let y = 0; y < rows; y++) {
+    const knitRow = rows - y;
+    if (knitRow === 1 || knitRow === rows || knitRow % 5 === 0) {
+      parts.push(`<text x="${ml - 6}" y="${mt + (y + 0.5) * cellH + 3}" font-family="monospace" font-size="10" text-anchor="end" fill="#574853">${knitRow}</text>`);
+    }
+  }
+  for (let x = 0; x < cols; x++) {
+    const colNum = cols - x; // standard knitting right-to-left numbering
+    if (colNum === 1 || colNum === cols || colNum % 5 === 0) {
+      parts.push(`<text x="${ml + (x + 0.5) * cellW}" y="${mt + rows * cellH + 16}" font-family="monospace" font-size="10" text-anchor="middle" fill="#574853">${colNum}</text>`);
+    }
+  }
+
+  parts.push('</svg>');
+  const fn = `${APP_STRINGS.FILENAME}_${cols}x${rows}_chart.svg`;
+  const blob = new Blob([parts.join('\n')], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = fn;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  if (typeof showToast === 'function') {
+    showToast(currentLanguage === 'pl' ? `Wyeksportowano schemat SVG (${fn})` : `Exported Chart SVG (${fn})`, 'success');
+  }
+}
+
+function copyChartPNG() {
+  if (!processedImg) {
+    alert(APP_STRINGS.ALERT_NO_CHART);
+    return;
+  }
+  const mirrorChk = document.getElementById('export-mirror-kh930');
+  const shouldMirror = Boolean(mirrorChk && mirrorChk.checked);
+  const c = document.createElement('canvas');
+  c.width = processedImg.width;
+  c.height = processedImg.height;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  if (shouldMirror) {
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(processedImg.canvas || processedImg.elt, 0, 0);
+
+  if (navigator.clipboard && window.ClipboardItem) {
+    c.toBlob((blob) => {
+      if (!blob) return;
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        .then(() => {
+          if (typeof showToast === 'function') {
+            showToast(currentLanguage === 'pl' ? 'Skopiowano PNG 1:1 do schowka' : 'Copied 1-to-1 PNG to clipboard', 'success');
+          }
+        })
+        .catch(() => {
+          if (typeof showToast === 'function') {
+            showToast(currentLanguage === 'pl' ? 'Kopiowanie obrazu nie jest wspierane' : 'Clipboard copy unsupported in this browser', 'info');
+          }
+        });
+    }, 'image/png');
+  } else if (typeof showToast === 'function') {
+    showToast(currentLanguage === 'pl' ? 'Kopiowanie obrazu nie jest wspierane' : 'Clipboard copy unsupported in this browser', 'info');
+  }
+}
+
