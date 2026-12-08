@@ -525,9 +525,28 @@ function setup() {
     }
   });
 
-  dropzone.addEventListener('click', () => {
-    fileInput.click();
-  });
+  if (dropzone) {
+    dropzone.addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dragover');
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        processUploadedFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
 
   let canvasPlaceholderBtn = document.getElementById('canvas-placeholder');
   if (canvasPlaceholderBtn) {
@@ -535,23 +554,6 @@ function setup() {
       fileInput.click();
     });
   }
-
-  dropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropzone.classList.add('dragover');
-  });
-
-  dropzone.addEventListener('dragleave', () => {
-    dropzone.classList.remove('dragover');
-  });
-
-  dropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropzone.classList.remove('dragover');
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      processUploadedFile(e.dataTransfer.files[0]);
-    }
-  });
 
   // Drag-and-drop support directly on the viewport frame (over blank or active canvas)
   let viewportFrame = document.getElementById('viewport-frame');
@@ -587,20 +589,6 @@ function setup() {
   if (btnRemoveFile) {
     btnRemoveFile.addEventListener('click', () => {
       executeRemoveImage();
-    });
-  }
-
-  let btnRemoveCanvas = document.getElementById('btn-remove-image-canvas');
-  if (btnRemoveCanvas) {
-    btnRemoveCanvas.addEventListener('click', () => {
-      executeRemoveImage();
-    });
-  }
-
-  let btnChangeCanvas = document.getElementById('btn-change-image-canvas');
-  if (btnChangeCanvas) {
-    btnChangeCanvas.addEventListener('click', () => {
-      fileInput.click();
     });
   }
 
@@ -798,9 +786,53 @@ function setup() {
 let algoActiveCategory = 'all';
 let algoSearchQuery = '';
 
+function syncAlgorithmPresetsUI() {
+  const selectEl = document.getElementById('color-mode-select');
+  if (!selectEl) return;
+  const currentVal = selectEl.value;
+  let matchedPreset = false;
+
+  document.querySelectorAll('#algo-presets .preset-btn').forEach(btn => {
+    const isMatch = btn.getAttribute('data-preset') === currentVal;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+    if (isMatch) matchedPreset = true;
+  });
+
+  const customPill = document.getElementById('algo-custom-pill');
+  if (customPill) {
+    if (!matchedPreset && currentVal) {
+      const selectedOpt = selectEl.options[selectEl.selectedIndex];
+      const displayLabel = selectedOpt ? selectedOpt.textContent.trim() : currentVal;
+      customPill.textContent = displayLabel;
+      customPill.title = displayLabel;
+      customPill.classList.remove('hidden');
+    } else {
+      customPill.textContent = '';
+      customPill.classList.add('hidden');
+    }
+  }
+}
+
 function initAlgorithmBrowser() {
   const searchInput = document.getElementById('algo-search-input');
   const catTabs = document.querySelectorAll('.algo-cat-btn');
+  const selectEl = document.getElementById('color-mode-select');
+  const moreDetails = document.getElementById('algo-more-details');
+
+  document.querySelectorAll('#algo-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.getAttribute('data-preset');
+      if (val && selectEl) {
+        if (selectEl.value !== val) {
+          selectEl.value = val;
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (moreDetails) moreDetails.open = false;
+        renderAlgorithmList();
+      }
+    });
+  });
 
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
@@ -821,6 +853,8 @@ function initAlgorithmBrowser() {
 }
 
 function renderAlgorithmList() {
+  syncAlgorithmPresetsUI();
+
   const listEl = document.getElementById('algo-list');
   const selectEl = document.getElementById('color-mode-select');
   if (!listEl || !selectEl) return;
@@ -874,11 +908,16 @@ function updateAdvancedPrepBadge() {
   const badge = document.getElementById('advanced-prep-badge');
   if (!badge) return;
   let activeCount = 0;
+  if (brightnessSlider && parseInt(brightnessSlider.value) !== 0) activeCount++;
+  if (contrastSlider && parseInt(contrastSlider.value) !== 0) activeCount++;
+  if (strayStitchCheckbox && strayStitchCheckbox.checked) activeCount++;
+  if (rowColorLimitCheckbox && rowColorLimitCheckbox.checked) activeCount++;
   if (histEqCheckbox && histEqCheckbox.checked) activeCount++;
   if (smoothingSlider && parseInt(smoothingSlider.value) > 0) activeCount++;
   if (bilateralSlider && parseInt(bilateralSlider.value) > 0) activeCount++;
   if (kuwaharaSlider && parseInt(kuwaharaSlider.value) > 0) activeCount++;
   if (morphCleanupSelect && morphCleanupSelect.value !== 'none') activeCount++;
+  if (colorDistanceSelect && colorDistanceSelect.value !== 'CIEDE2000') activeCount++;
 
   if (activeCount > 0) {
     badge.textContent = String(activeCount);
@@ -2082,12 +2121,11 @@ function generateChart() {
       let wrapper = document.getElementById('export-select-wrapper');
       if (wrapper) wrapper.classList.remove('disabled');
     }
-    let filename = document.getElementById('status-filename') ? document.getElementById('status-filename').textContent : '';
-    let infoText = `${processedImg.width} × ${processedImg.height} stitches`;
-    if (filename) {
-      infoText = `${filename} (${infoText})`;
-    }
-    document.getElementById('chart-info-tag').textContent = infoText;
+    let infoText = currentLanguage === 'pl'
+      ? `${processedImg.width} × ${processedImg.height} oczek`
+      : `${processedImg.width} × ${processedImg.height} sts`;
+    let infoTag = document.getElementById('chart-info-tag');
+    if (infoTag) infoTag.textContent = infoText;
 
     // Draw & updates the Yarn Legend
     updateLegend();
@@ -2203,6 +2241,10 @@ function resetApp() {
 }
 
 function updateStepCardsState(hasImage) {
+  if (document.body) {
+    document.body.setAttribute('data-has-image', hasImage ? 'true' : 'false');
+  }
+
   let cardUpload = document.getElementById('step-card-upload');
   let cardDimensions = document.getElementById('step-card-dimensions');
   let cardColors = document.getElementById('step-card-colors');
@@ -2210,8 +2252,6 @@ function updateStepCardsState(hasImage) {
   let cardWritten = document.getElementById('step-card-written-instructions');
   let dropzoneEl = document.getElementById('dropzone');
   let uploadStatusBox = document.getElementById('upload-status-box');
-  let btnChange = document.getElementById('btn-change-image-canvas');
-  let btnRemove = document.getElementById('btn-remove-image-canvas');
   let canvasContainer = document.getElementById('canvas-container');
   let canvasPlaceholder = document.getElementById('canvas-placeholder');
   let btnZoomIn = document.getElementById('btn-zoom-in');
@@ -2224,28 +2264,21 @@ function updateStepCardsState(hasImage) {
     if (btnZoomOut) btnZoomOut.removeAttribute('disabled');
 
     if (cardUpload) cardUpload.classList.add('has-image');
-    if (cardDimensions) cardDimensions.classList.remove('disabled');
-    if (cardColors) cardColors.classList.remove('disabled');
-    if (cardActions) cardActions.classList.remove('disabled');
+    if (cardDimensions) cardDimensions.classList.remove('disabled', 'collapsed');
+    if (cardColors) cardColors.classList.remove('disabled', 'collapsed');
+    if (cardActions) cardActions.classList.remove('disabled', 'collapsed');
     if (btnGenerate) btnGenerate.removeAttribute('disabled');
-    
-    // Smart collapse/expand: expand active workflow steps
-    if (cardDimensions) cardDimensions.classList.remove('collapsed');
-    if (cardColors) cardColors.classList.remove('collapsed');
-    if (cardActions) cardActions.classList.remove('collapsed');
-    
+
     if (cardWritten) {
       cardWritten.classList.remove('disabled');
       cardWritten.style.opacity = '1';
       cardWritten.style.pointerEvents = 'auto';
     }
-    
+
     if (dropzoneEl) dropzoneEl.style.display = 'none';
     if (uploadStatusBox) uploadStatusBox.style.display = 'flex';
 
-    // Show change/remove buttons on preview toolbar
-    if (btnChange) btnChange.style.display = 'inline-flex';
-    if (btnRemove) btnRemove.style.display = 'inline-flex';
+    requestAnimationFrame(() => windowResized());
   } else {
     if (canvasContainer) canvasContainer.classList.add('hidden');
     if (canvasPlaceholder) canvasPlaceholder.classList.remove('hidden');
@@ -2265,12 +2298,7 @@ function updateStepCardsState(hasImage) {
       let wrapper = document.getElementById('export-select-wrapper');
       if (wrapper) wrapper.classList.add('disabled');
     }
-    
-    // Reset collapse states: collapse disabled steps
-    if (cardDimensions) cardDimensions.classList.add('collapsed');
-    if (cardColors) cardColors.classList.add('collapsed');
-    if (cardActions) cardActions.classList.add('collapsed');
-    
+
     if (cardWritten) {
       cardWritten.classList.add('disabled');
       cardWritten.style.opacity = '0.5';
@@ -2278,15 +2306,19 @@ function updateStepCardsState(hasImage) {
       if (writtenInstructionsTextarea) writtenInstructionsTextarea.value = '';
       if (btnCopyInstructions) btnCopyInstructions.setAttribute('disabled', 'true');
     }
-    
+
     if (dropzoneEl) dropzoneEl.style.display = 'block';
     if (uploadStatusBox) uploadStatusBox.style.display = 'none';
     if (fileInput) fileInput.value = '';
 
-    // Hide change/remove buttons on preview toolbar
-    if (btnChange) btnChange.style.display = 'none';
-    if (btnRemove) btnRemove.style.display = 'none';
-    
+    // Collapse drawers on reset
+    let fineTuneDetails = document.getElementById('fine-tune-details');
+    if (fineTuneDetails) fineTuneDetails.open = false;
+    let exportOptionsDetails = document.getElementById('export-options-details');
+    if (exportOptionsDetails) exportOptionsDetails.open = false;
+    let algoMoreDetails = document.getElementById('algo-more-details');
+    if (algoMoreDetails) algoMoreDetails.open = false;
+
     // Reset thumbnail and status text
     let thumbImg = document.getElementById('thumbnail-img');
     if (thumbImg) thumbImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -2294,8 +2326,9 @@ function updateStepCardsState(hasImage) {
     if (statusFilename) statusFilename.textContent = '';
     let statusFilesize = document.getElementById('status-filesize');
     if (statusFilesize) statusFilesize.textContent = '';
-    
-    document.getElementById('chart-info-tag').textContent = 'No active chart';
+
+    let infoTag = document.getElementById('chart-info-tag');
+    if (infoTag) infoTag.textContent = currentLanguage === 'pl' ? 'Brak aktywnego schematu' : 'No active chart';
     updateLegend();
     loop();
   }
@@ -2832,13 +2865,9 @@ function setLanguage(lang) {
     updateLegend();
     generateWrittenInstructions();
     
-    // Also update the active chart info tag text
-    let filename = document.getElementById('status-filename') ? document.getElementById('status-filename').textContent : '';
-    let infoText = lang === 'pl' ? `${processedImg.width} × ${processedImg.height} oczek` : `${processedImg.width} × ${processedImg.height} stitches`;
-    if (filename) {
-      infoText = `${filename} (${infoText})`;
-    }
-    document.getElementById('chart-info-tag').textContent = infoText;
+    let infoText = lang === 'pl' ? `${processedImg.width} × ${processedImg.height} oczek` : `${processedImg.width} × ${processedImg.height} sts`;
+    let infoTag = document.getElementById('chart-info-tag');
+    if (infoTag) infoTag.textContent = infoText;
   } else {
     // Redraw empty legend message
     updateLegend();
