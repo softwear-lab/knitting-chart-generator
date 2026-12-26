@@ -680,7 +680,10 @@ function setup() {
     setLanguage(normalized);
     if (broadcast && window.parent && window.parent !== window) {
       try {
-        window.parent.postMessage({ type: 'lang-change', lang: normalized }, '*');
+        const targetOrigin = typeof window.getSoftwearParentTargetOrigin === 'function'
+          ? window.getSoftwearParentTargetOrigin()
+          : window.location.origin;
+        window.parent.postMessage({ type: 'lang-change', lang: normalized }, targetOrigin);
       } catch (e) {}
     }
   }
@@ -3590,12 +3593,20 @@ function initPhase1MakerFeatures() {
 
   // 6. Hub postMessage listeners (language sync + cross-tool image handoff)
   window.addEventListener('message', (event) => {
+    const trusted = typeof window.isTrustedSoftwearOrigin === 'function'
+      ? window.isTrustedSoftwearOrigin(event.origin)
+      : (event.origin === window.location.origin || event.origin === 'https://softwear-lab.github.io');
+    if (!trusted) return;
     if (!event.data || typeof event.data !== 'object') return;
     if (event.data.type === 'lang-change' && (event.data.lang === 'en' || event.data.lang === 'pl')) {
       if (event.data.lang !== currentLanguage && typeof window.syncAndSetLanguage === 'function') {
         window.syncAndSetLanguage(event.data.lang, false);
       }
-    } else if (event.data.type === 'load-external-image' && event.data.dataUrl) {
+    } else if (
+      event.data.type === 'load-external-image' &&
+      typeof event.data.dataUrl === 'string' &&
+      event.data.dataUrl.startsWith('data:image/')
+    ) {
       try {
         const blob = dataURLtoBlob(event.data.dataUrl);
         blob.name = event.data.filename || 'handoff-pattern.png';

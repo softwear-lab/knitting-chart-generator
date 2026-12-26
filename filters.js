@@ -2443,7 +2443,25 @@ window.addEventListener('error', function(e) {
     errorDiv.addEventListener('click', () => errorDiv.style.display = 'none');
     document.body.appendChild(errorDiv);
   }
-  errorDiv.innerHTML = `<strong>JavaScript Error:</strong><br>${e.message}<br><small>in ${e.filename.split('/').pop()}:${e.lineno}:${e.colno}</small><br><br><span style="text-decoration: underline; font-size: 9px; opacity: 0.8;">Click to close</span>`;
+  errorDiv.textContent = '';
+  const titleEl = document.createElement('strong');
+  titleEl.textContent = 'JavaScript Error:';
+  errorDiv.appendChild(titleEl);
+  errorDiv.appendChild(document.createElement('br'));
+  errorDiv.appendChild(document.createTextNode(String(e.message || 'Unknown error')));
+  errorDiv.appendChild(document.createElement('br'));
+  const locEl = document.createElement('small');
+  const fileLabel = typeof e.filename === 'string' ? e.filename.split('/').pop() : '';
+  locEl.textContent = `in ${fileLabel}:${e.lineno}:${e.colno}`;
+  errorDiv.appendChild(locEl);
+  errorDiv.appendChild(document.createElement('br'));
+  errorDiv.appendChild(document.createElement('br'));
+  const closeHint = document.createElement('span');
+  closeHint.style.textDecoration = 'underline';
+  closeHint.style.fontSize = '9px';
+  closeHint.style.opacity = '0.8';
+  closeHint.textContent = 'Click to close';
+  errorDiv.appendChild(closeHint);
 });
 
 function applyLaplacianEdge(imageObj, bgHex, edgeHex, strength, threshold) {

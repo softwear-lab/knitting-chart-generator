@@ -95,6 +95,27 @@ function applyTheme(theme) {
   updateThemeButtons(theme);
 }
 
+function isLocalDevHost() {
+  return window.location.protocol === 'file:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1';
+}
+
+function isTrustedSoftwearOrigin(origin) {
+  if (origin === 'https://softwear-lab.github.io') return true;
+  if (window.location.origin && window.location.origin !== 'null' && origin === window.location.origin) return true;
+  if (window.location.protocol === 'file:' && origin === 'null') return true;
+  if (isLocalDevHost() && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) return true;
+  return false;
+}
+
+function getSoftwearParentTargetOrigin() {
+  if (window.location.origin && window.location.origin !== 'null') {
+    return window.location.origin;
+  }
+  return window.location.protocol === 'file:' ? '*' : 'https://softwear-lab.github.io';
+}
+
 /**
  * Toggle theme between dark and light
  */
@@ -105,7 +126,7 @@ function toggleTheme() {
 
   try {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'theme-change', theme: targetTheme }, '*');
+      window.parent.postMessage({ type: 'theme-change', theme: targetTheme }, getSoftwearParentTargetOrigin());
     }
   } catch (e) {}
 }
@@ -133,6 +154,8 @@ window.toggleTheme = toggleTheme;
 window.trackEvent = trackEvent;
 window.initTheme = initTheme;
 window.showToast = showToast;
+window.isTrustedSoftwearOrigin = isTrustedSoftwearOrigin;
+window.getSoftwearParentTargetOrigin = getSoftwearParentTargetOrigin;
 
 function setupThemeListeners() {
   applyTheme(currentTheme);
@@ -160,6 +183,7 @@ window.addEventListener('storage', (e) => {
 });
 
 window.addEventListener('message', (e) => {
+  if (!isTrustedSoftwearOrigin(e.origin)) return;
   if (e.data && e.data.type === 'theme-change' && (e.data.theme === 'light' || e.data.theme === 'dark')) {
     applyTheme(e.data.theme);
   }
